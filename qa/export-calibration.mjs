@@ -6,7 +6,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { pathToFileURL } from 'node:url';
+import { isMain } from '../scripts/is-main.mjs';
 import { analyzeDecoded, FIXTURE, MARKERS } from './export-markers.mjs';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -250,8 +250,7 @@ export async function calibrate(outputDirectory) {
   }
 }
 
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) {
+if (isMain(import.meta)) {
   if (process.argv.length !== 3) {
     console.error('Usage: node qa/export-calibration.mjs <new-output-directory>');
     process.exitCode = 1;

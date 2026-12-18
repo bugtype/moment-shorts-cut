@@ -60,6 +60,8 @@ test('calibration CLI preserves startup errors, terminal logs and child cleanup 
   const root = await mkdtemp(path.join(tmpdir(), 'moment calibration-한글-'));
   try {
     await mkdir(path.join(root, 'qa'));
+    await mkdir(path.join(root, 'scripts'));
+    await cp(new URL('../scripts/is-main.mjs', import.meta.url), path.join(root, 'scripts', 'is-main.mjs'));
     for (const file of ['export-calibration.mjs', 'export-markers.mjs'])
       await cp(new URL('../qa/' + file, import.meta.url), path.join(root, 'qa', file));
     await writeFile(path.join(root, 'package.json'), '{"type":"module"}');

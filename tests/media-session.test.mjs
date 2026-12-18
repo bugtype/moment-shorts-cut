@@ -107,6 +107,24 @@ test('a throwing video source assignment removes readiness listeners and its tim
   assert.equal(f.video.events.size, 0);
 });
 
+test('a failed media reset still retires both source URLs and clears the registry', () => {
+  const attempts = [];
+  const sources = createMediaSources({video:element(), audio:element()}, {
+    revokeURL(url) {
+      attempts.push(url);
+      if (url === 'blob:first') throw new Error('Synthetic URL cleanup failure');
+    },
+  });
+  Object.assign(sources, {sourceURL:'blob:first', audioURL:'blob:second', videoFile:{}, audioFile:{}});
+  assert.doesNotThrow(() => sources.reset());
+  sources.reset();
+  assert.deepEqual(attempts, ['blob:first', 'blob:second']);
+  assert.equal(sources.sourceURL, '');
+  assert.equal(sources.audioURL, '');
+  assert.equal(sources.videoFile, null);
+  assert.equal(sources.audioFile, null);
+});
+
 test('video replacement retains thumbnail creation and explicit reset releases both URLs', async () => {
   const f = mediaFixture();
   f.sources.sourceURL = 'blob:old';

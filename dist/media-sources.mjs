@@ -67,59 +67,70 @@ export function createMediaSources({ video, audio }, {
 
     async function restore(project, readMedia, stage, expected = null) {
         stage(msg('errors.storedMedia'));
-        [sources.videoFile, sources.audioFile] = await Promise.all([readMedia('video'), readMedia('audio')]);
+        const [videoFile, audioFile] = await Promise.all([readMedia('video'), readMedia('audio')]);
         if (project.kind === 'video') {
             stage(msg('errors.storedVideoMissing'));
-            if (!sources.videoFile)
+            if (!videoFile)
                 throw new Error('Missing video');
         }
-        if (project.audioName && !sources.audioFile) {
+        if (project.audioName && !audioFile) {
             stage(msg('errors.storedAudioMissing'));
             throw new Error('Missing audio');
         }
         // Media and settings use separate stores; a partial save can leave different projects.
-        if ((project.kind === 'video' ? sources.videoFile.name !== project.fileName : sources.videoFile) ||
-            (project.audioName ? sources.audioFile.name !== project.audioName : sources.audioFile)) {
+        if ((project.kind === 'video' ? videoFile.name !== project.fileName : videoFile) ||
+            (project.audioName ? audioFile.name !== project.audioName : audioFile)) {
             stage(msg('errors.storedMediaMismatch'));
             throw new Error('Stored media does not match saved settings');
         }
-        if (!await matchesMedia(expected, sources.videoFile, sources.audioFile)) {
+        if (!await matchesMedia(expected, videoFile, audioFile)) {
             stage(msg('errors.storedMediaMismatch'));
             throw new Error('Stored media content changed');
         }
+        try {
+            await attachStoredMedia(project, videoFile, audioFile, stage);
+            sources.videoFile = videoFile ?? null;
+            sources.audioFile = audioFile ?? null;
+        } catch (error) {
+            // A failed second attachment must also retire the first source and thumbnail.
+            reset();
+            throw error;
+        }
+    }
+    async function attachStoredMedia(project, videoFile, audioFile, stage) {
         if (project.kind === 'video') {
             stage(msg('errors.storedVideoOpen'));
-            await sources.setVideoFile(sources.videoFile);
+            await sources.setVideoFile(videoFile);
             // Imported metadata can differ; every authored cut still needs actual source media.
             if (project.clips.some(clip => clip.end > video.duration)) {
                 stage(msg('errors.storedMediaMismatch'));
                 throw new Error('Stored video duration does not match saved settings');
             }
         }
-        if (sources.audioFile) {
+        if (audioFile) {
             const message = msg('errors.storedAudioOpen');
             stage(message);
-            sources.audioURL = createURL(sources.audioFile);
+            sources.audioURL = createURL(audioFile);
             await sources.waitForMedia(audio, 'loadeddata', message, sources.audioURL);
             if (!(audio.duration > 0))
                 throw new Error('Invalid audio duration');
         }
     }
     function reset() {
+        const urls = [sources.sourceURL, sources.audioURL];
         sources.videoFile = null;
         sources.audioFile = null;
         sources.thumbnail = '';
-        video.removeAttribute('src');
-        audio.removeAttribute('src');
-        // Removing src alone does not reset the retired native media resource.
-        try { video.load(); } catch { /* Keep the remaining cleanup independent. */ }
-        try { audio.load(); } catch { /* Preserve registry and URL cleanup. */ }
-        if (sources.sourceURL)
-            revokeURL(sources.sourceURL);
-        if (sources.audioURL)
-            revokeURL(sources.audioURL);
         sources.sourceURL = '';
         sources.audioURL = '';
+        for (const element of [video, audio]) {
+            // Removing src alone does not reset the retired native media resource.
+            try { element.removeAttribute('src'); element.load?.(); } catch { /* Continue with the other source. */ }
+        }
+        for (const url of urls) {
+            if (!url) continue;
+            try { revokeURL(url); } catch { /* Keep cleanup independent of the restore result. */ }
+        }
     }
     return sources;
 }

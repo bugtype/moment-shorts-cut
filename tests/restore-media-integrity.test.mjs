@@ -16,7 +16,7 @@ function fixture(project, files = {}) {
   let raw = JSON.stringify(project), failSettings = false, settingsWrites = 0;
   function session() {
     let model = createDemoProject(), paused = 0;
-    const urls = [], timers = new Set(), attached = [], statuses = [];
+    const urls = [], revoked = [], timers = new Set(), attached = [], statuses = [];
     const media = kind => {
       const events = new Map();
       let src = '';
@@ -43,7 +43,7 @@ function fixture(project, files = {}) {
         urls.push({ file, url });
         return url;
       },
-      revokeURL() {},
+      revokeURL(url) { revoked.push(url); },
       createCanvas: () => ({ getContext: () => ({ drawImage() {} }), toDataURL: () => 'thumbnail' }),
       setTimer: callback => { timers.add(callback); return callback; },
       clearTimer: callback => timers.delete(callback),
@@ -65,7 +65,7 @@ function fixture(project, files = {}) {
     });
     const gate = createSessionMedia({ getProject: () => model, persistence, sources, video, audio },
       {...dependencies, createVideo:() => media('probe'), createAudio:() => media('probe')});
-    return { sources, persistence, gate, video, audio, urls, attached, statuses, timers,
+    return { sources, persistence, gate, video, audio, urls, revoked, attached, statuses, timers,
       model: () => model, paused: () => paused };
   }
   return { session, storage, raw: () => raw, writes: () => settingsWrites,
@@ -81,6 +81,14 @@ async function assertProtected(f, restored, original, { noAttachment = false, pr
   assert.equal(restored.persistence.recoveryValid, true);
   assert.deepEqual(restored.model(), original);
   assert.equal(restored.gate.mediaReady(), false, 'preview/export cannot use unverified stored media');
+  assert.equal(restored.sources.videoFile, null);
+  assert.equal(restored.sources.audioFile, null);
+  assert.equal(restored.sources.thumbnail, '');
+  assert.equal(restored.sources.sourceURL, '');
+  assert.equal(restored.sources.audioURL, '');
+  assert.equal(restored.video.getAttribute('src'), null);
+  assert.equal(restored.audio.getAttribute('src'), null);
+  assert.deepEqual(restored.revoked, restored.urls.map(entry => entry.url));
   assert.equal(restored.paused(), 1);
   const before = { raw: f.raw(), records: structuredClone(f.storage.records), attempts: f.storage.attempts.length };
   restored.persistence.persistMedia();
@@ -189,6 +197,25 @@ for (const kind of ['audio', 'video']) {
     assert.deepEqual(f.storage.records.get(kind), file);
   });
 }
+
+test('an unreadable audio track releases the previously decoded video and permits a clean restore retry', async () => {
+  const original = {...videoProject(), audioName:'voice.wav'};
+  const f = fixture(original, {
+    video:{name:original.fileName, duration:12}, audio:{name:original.audioName, duration:0},
+  }), restored = f.session();
+  await restored.persistence.restore();
+  assert.equal(restored.attached.length, 2);
+  await assertProtected(f, restored, original);
+  f.storage.records.set('audio', {name:original.audioName, duration:4});
+  await restored.persistence.restore();
+  assert.equal(restored.persistence.restorePhase, 'ready');
+  assert.equal(restored.gate.mediaReady(), true);
+  assert.equal(restored.sources.sourceURL, 'blob:restore-2');
+  assert.equal(restored.sources.audioURL, 'blob:restore-3');
+  assert.equal(restored.sources.thumbnail, 'thumbnail');
+  assert.deepEqual(restored.revoked, ['blob:restore-0', 'blob:restore-1']);
+  assert.equal(f.writes(), 0);
+});
 
 test('a rejected stored audio URL cancels the timer and keeps the settings recoverable', async () => {
   const original = {...createDemoProject(), audioName:'original.wav'};

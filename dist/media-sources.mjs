@@ -1,5 +1,6 @@
 import { LocalizedError } from './core/validation.mjs';
 import { message as msg } from './i18n.mjs';
+import { matchesMedia } from './media-identity.mjs';
 export function createMediaSources({ video, audio }, {
     createURL = file => URL.createObjectURL(file),
     revokeURL = url => URL.revokeObjectURL(url),
@@ -53,7 +54,7 @@ export function createMediaSources({ video, audio }, {
         sources.thumbnail = thumb.toDataURL('image/jpeg', .7);
     }
 
-    async function restore(project, readMedia, stage) {
+    async function restore(project, readMedia, stage, expected = null) {
         stage(msg('errors.storedMedia'));
         [sources.videoFile, sources.audioFile] = await Promise.all([readMedia('video'), readMedia('audio')]);
         if (project.kind === 'video') {
@@ -70,6 +71,10 @@ export function createMediaSources({ video, audio }, {
             (project.audioName ? sources.audioFile.name !== project.audioName : sources.audioFile)) {
             stage(msg('errors.storedMediaMismatch'));
             throw new Error('Stored media does not match saved settings');
+        }
+        if (!await matchesMedia(expected, sources.videoFile, sources.audioFile)) {
+            stage(msg('errors.storedMediaMismatch'));
+            throw new Error('Stored media content changed');
         }
         if (project.kind === 'video') {
             stage(msg('errors.storedVideoOpen'));

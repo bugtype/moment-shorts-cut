@@ -1,5 +1,6 @@
 import { message as msg, formatError } from './i18n.mjs';
 import { createDemoProject, readProjectDocument } from './core/project.mjs';
+import { identifyMedia, takeLocalMedia, withLocalMedia } from './media-identity.mjs';
 
 // Session-only guard: failed restores must never overwrite the stored project/media.
 export function createProjectPersistence({ store, sources, getProject, replaceProject, saveStatus, toast, pause }, {
@@ -61,20 +62,26 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         try {
             if (show && (sources.videoFile || sources.audioFile || pendingMediaWrite))
                 persistMedia();
-            let saving;
+            let saving, videoFile, audioFile, files;
+            const current = () => saving === persistence.pendingSave &&
+                videoFile === sources.videoFile && audioFile === sources.audioFile;
             do {
                 saving = persistence.pendingSave;
+                ({ videoFile, audioFile } = sources);
                 try {
                     await saving;
+                    if (recoveryBlocked(show)) return;
+                    if (current()) files = await identifyMedia(videoFile, audioFile);
                 } catch (error) {
                     // The queue can recover from a failed write with a newer selection.
-                    if (saving === persistence.pendingSave) throw error;
+                    if (current()) throw error;
                 }
                 if (recoveryBlocked(show))
                     return;
-            } while (saving !== persistence.pendingSave);
-            const settings = JSON.stringify(getProject()), { videoFile, audioFile } = sources;
-            writeSettings('moment-state-v1', settings);
+            } while (!current());
+            const project = getProject(), settings = JSON.stringify(project);
+            const local = withLocalMedia(project, files);
+            writeSettings('moment-state-v1', local === project ? settings : JSON.stringify(local));
             // Remember the exact successful write, not a later in-memory edit.
             rememberSave(settings, videoFile, audioFile);
             // Keep metadata autosave, but never repopulate invalidated media implicitly.
@@ -122,12 +129,13 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
                 const saved = JSON.parse(raw);
                 if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !Array.isArray(saved.clips) || !saved.clips.length)
                     throw new Error('Invalid saved project');
+                const files = takeLocalMedia(saved);
                 recovered = readProjectDocument({
                     format: 'moment-project',
                     formatVersion: 1,
                     project: { ...saved, schemaVersion: saved.schemaVersion ?? 1 } });
                 replaceProject(recovered);
-                await sources.restore(getProject(), key => store.get(key), message => { cause = message; });
+                await sources.restore(getProject(), key => store.get(key), message => { cause = message; }, files);
             }
             rememberSave(JSON.stringify(getProject()), sources.videoFile, sources.audioFile);
             persistence.restorePhase = 'ready';

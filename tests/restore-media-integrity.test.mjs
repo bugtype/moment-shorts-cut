@@ -26,7 +26,8 @@ function fixture(project, files = {}) {
         removeAttribute() {},
         set src(value) {
           attached.push([kind, value]);
-          this.duration = urls.find(item => item.url === value).file.duration;
+          const file = urls.find(item => item.url === value).file;
+          this.duration = file instanceof Blob ? 12 : file.duration;
           queueMicrotask(() => events.get('loadeddata')?.());
         },
       };
@@ -69,7 +70,7 @@ function videoProject(name = 'original.mp4') {
   return { ...createDemoProject(), kind: 'video', fileName: name, clips: [{ start: 10, end: 12 }] };
 }
 
-async function assertProtected(f, restored, original, { noAttachment = false } = {}) {
+async function assertProtected(f, restored, original, { noAttachment = false, priorWrites = 0 } = {}) {
   assert.equal(restored.persistence.restorePhase, 'failed');
   assert.equal(restored.persistence.recoveryValid, true);
   assert.deepEqual(restored.model(), original);
@@ -79,8 +80,8 @@ async function assertProtected(f, restored, original, { noAttachment = false } =
   restored.persistence.persistMedia();
   restored.persistence.scheduleSave();
   await restored.persistence.saveProject(true);
-  assert.deepEqual({ raw: f.raw(), records: f.storage.records, attempts: f.storage.attempts.length }, before);
-  assert.equal(f.writes(), 0);
+  assert.deepEqual({ raw: f.raw(), records: structuredClone(f.storage.records), attempts: f.storage.attempts.length }, before);
+  assert.equal(f.writes(), priorWrites);
   assert.equal(restored.timers.size, 0);
   assert.equal(restored.video.events.size, 0);
   assert.equal(restored.audio.events.size, 0);
@@ -108,6 +109,35 @@ for (const kind of ['audio', 'video']) {
       await assertProtected(f, restored, original, { noAttachment: true });
       assert.match(restored.persistence.restoreMessage, /일치하지 않습니다/);
     }
+  });
+}
+
+for (const kind of ['video', 'audio']) {
+  test(`saved ${kind} content must match before either file is attached, even for an identical name and size`, async () => {
+    const original = { ...videoProject(), audioName: 'original.wav' };
+    const files = { video: new File(['abc'], original.fileName), audio: new File(['123'], original.audioName) };
+    const f = fixture(original, files), first = f.session();
+    await first.persistence.restore();
+    assert.equal(first.persistence.restorePhase, 'ready');
+    assert.equal(f.writes(), 0, 'opening a legacy project is read-only');
+    await first.persistence.saveProject(true);
+    assert.equal(f.writes(), 1);
+    const clean = f.session();
+    await clean.persistence.restore();
+    assert.equal(clean.persistence.restorePhase, 'ready');
+    assert.deepEqual(createProjectDocument(clean.model()), createProjectDocument(original));
+    const replacement = new File([kind === 'video' ? 'aXc' : '1X3'], files[kind].name,
+      { lastModified: files[kind].lastModified });
+    clean.sources[kind + 'File'] = replacement;
+    f.failSettings();
+    await clean.persistence.saveProject(true);
+    assert.equal(clean.persistence.hasUnsavedChanges(), true);
+    assert.equal(f.storage.records.get(kind).size, files[kind].size);
+    const restored = f.session();
+    await restored.persistence.restore();
+    await assertProtected(f, restored, original, { noAttachment: true, priorWrites: 1 });
+    assert.equal(restored.urls.length, 0);
+    assert.match(restored.persistence.restoreMessage, /일치하지 않습니다/);
   });
 }
 

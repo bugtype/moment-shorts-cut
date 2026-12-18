@@ -92,23 +92,43 @@ function paintCaption(button, key, caption, duration, speed, locale) {
     captionPaint.set(button, {key, start, end, text, duration, speed, locale});
 }
 
+const captionKey = caption => `${caption.captionIndex}:${caption.clipIndex ?? 'audio'}`;
+
+// Only index the suffix after a structural change. Drop obsolete buttons
+// first so trimming the first cue doesn't move every remaining target.
+function survivingCaptions(children, occurrences, from) {
+  const remaining = new Map();
+  for (let i = from; i < occurrences.length; i++)
+    remaining.set(captionKey(occurrences[i]), null);
+  for (let i = children.length - 1; i >= from; i--) {
+    const button = children[i], key = button.dataset.captionKey;
+    if (remaining.has(key)) remaining.set(key, button);
+    else button.remove();
+  }
+  return remaining;
+}
+
 export function renderCaptionTrack(track, occurrences, duration, speed) {
   const document = track.ownerDocument, focused = document.activeElement;
-  const locale = getLocale();
-  let movedFocus = false;
-  const previous = new Map([...track.children].map(node => [node.dataset.captionKey, node]));
+  const locale = getLocale(), children = track.children;
+  let movedFocus = false, previous;
   occurrences.forEach((caption, index) => {
-    const key = `${caption.captionIndex}:${caption.clipIndex ?? 'audio'}`;
-    const button = previous.get(key) || track.ownerDocument.createElement('button');
-    previous.delete(key);
+    const key = captionKey(caption);
+    let current = children[index];
+    if (!previous && current && current.dataset.captionKey !== key) {
+      previous = survivingCaptions(children, occurrences, index);
+      current = children[index];
+    }
+    const button = (previous ? previous.get(key) : current) || document.createElement('button');
+    previous?.delete(key);
     paintCaption(button, key, caption, duration, speed, locale);
     // Keep the pointer/keyboard target alive while a field commits on blur.
-    if (track.children[index] !== button) {
+    if (current !== button) {
       if (button === focused) movedFocus = true;
-      track.insertBefore(button, track.children[index] || null);
+      track.insertBefore(button, current || null);
     }
   });
-  for (const button of previous.values()) button.remove();
+  for (let i = children.length - 1; i >= occurrences.length; i--) children[i].remove();
   // insertBefore removes/reinserts an existing button. Keep a surviving
   // keyboard target after reordering, but never override newly assigned focus.
   if (movedFocus && track.isConnected !== false && document.hasFocus?.() !== false &&

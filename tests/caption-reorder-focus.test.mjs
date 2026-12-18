@@ -55,6 +55,29 @@ function fixture() {
 }
 const undoOrder = f => renderCaptionTrack(f.track, [first, second], 12, 1);
 
+test('trimming out early and middle occurrences never moves or blurs the surviving captions', () => {
+    const f = installFocusMoves(createTrack());
+    const cues = Array.from({length:256}, (_, i) => ({
+        captionIndex:i, clipIndex:0, start:i, end:i+1, text:String(i),
+    }));
+    renderCaptionTrack(f.track, cues, 256, 1);
+    const nodes = [...f.track.children], target = nodes[180];
+    f.document.activeElement = target;
+    const remaining = cues.filter(cue => ![0, 15, 127, 255].includes(cue.captionIndex))
+        .map(cue => ({...cue, start:cue.start - 1, end:cue.end - 1}));
+    renderCaptionTrack(f.track, remaining, 254, 1);
+    assert.equal(f.moves, 0, 'removing one stale node must not relocate its suffix');
+    assert.equal(f.document.activeElement, target);
+    assert.deepEqual(f.events, [], 'no focus repair should be needed');
+    assert.equal(target.dataset.captionTime, '179');
+    assert.equal(f.track.children.length, remaining.length);
+    remaining.forEach(({captionIndex}, i) => assert.equal(f.track.children[i], nodes[captionIndex]));
+    renderCaptionTrack(f.track, cues, 256, 1);
+    assert.equal(f.moves, 0, 'undo should insert only the missing occurrences');
+    assert.equal(f.track.children[180], target);
+    assert.equal(f.document.activeElement, target);
+});
+
 test('surviving moved caption keeps focus without scroll after reorder', () => {
     const f = fixture();
     undoOrder(f);

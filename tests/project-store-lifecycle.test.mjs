@@ -61,6 +61,24 @@ function fixture() {
 }
 const media = () => [{name:'original.mp4'}, {name:'voice.wav'}];
 
+for (const reason of ['close', 'versionchange', 'another tab']) {
+  test(`a queued rollback cannot replay old files after ${reason}`, async () => {
+    const f = fixture(), [video, audio] = media();
+    await f.store.setMedia(video, audio);
+    f.store.confirmMedia(video, audio);
+    await f.store.setMedia(null, null);
+    const rollback = f.store.restoreConfirmedMedia(() => true);
+    assert.ok(rollback);
+    if (reason === 'another tab') f.store.invalidateMedia();
+    else f.invalidate(reason);
+    if (reason === 'another tab') await assert.rejects(rollback, {name:'AbortError'});
+    else await rollback;
+    assert.equal(f.records.size, 0);
+    assert.equal(f.writes.length, 2);
+    assert.equal(f.store.restoreConfirmedMedia(() => true), null);
+  });
+}
+
 test('a successful request does not confirm stored media before its transaction completes', async () => {
   const f = fixture(), [video] = media();
   f.records.set('video', video);

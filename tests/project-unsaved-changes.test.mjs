@@ -421,17 +421,21 @@ for (const kind of ['video', 'audio']) {
     f.native.fail = true;
     await f.persistence.saveProject(true);
     assert.equal(f.dirty(), false, 'no changes if the original pair is still stored');
-    f.sources[kind + 'File'] = {...file};
+    const replacement = {...file, contents:'replacement'};
+    f.sources[kind + 'File'] = replacement;
     f.persistence.persistMedia();
     await f.persistence.pendingSave;
     assert.equal(f.dirty(), true, 'the replacement alone is not a complete save');
     await f.persistence.saveProject();
     assert.equal(f.dirty(), true, 'a settings failure keeps the leave warning');
     assert.equal(f.writes.length, 0);
+    assert.deepEqual(f.storage.attempts, [[[kind,replacement]], [[kind,file]]],
+      'a failed replacement restores the original bytes even for a legacy save');
     f.native.fail = false;
     await f.persistence.saveProject(true);
     assert.equal(f.dirty(), false);
-    assert.equal(f.storage.attempts.length, 1, 'retry does not copy the media twice');
+    await f.persistence.saveProject(true);
+    assert.deepEqual(f.storage.attempts.slice(2), [[[kind,replacement]]], 'only the first retry needs a media write');
   });
 }
 

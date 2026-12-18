@@ -13,7 +13,7 @@ import { createAppFixture } from './fixtures/app.mjs';
 // Real storage/restore owners, synthetic IndexedDB transactions and media metadata.
 function fixture(project, files = {}) {
   const storage = createMediaStorageFixture(Object.entries(files));
-  let raw = JSON.stringify(project), failSettings = false, settingsWrites = 0;
+  let raw = JSON.stringify(project), failSettings = false, failRollback = false, settingsWrites = 0;
   function session() {
     let model = createDemoProject(), paused = 0;
     const urls = [], revoked = [], timers = new Set(), attached = [], statuses = [];
@@ -56,7 +56,10 @@ function fixture(project, files = {}) {
     }, {
       readSettings: () => raw,
       writeSettings: (_key, value) => {
-        if (failSettings) throw new Error('Settings quota exceeded');
+        if (failSettings) {
+          if (failRollback) storage.failures.push(new Error('Cannot restore the original files'));
+          throw new Error('Settings quota exceeded');
+        }
         raw = value;
         settingsWrites++;
       },
@@ -69,7 +72,7 @@ function fixture(project, files = {}) {
       model: () => model, paused: () => paused };
   }
   return { session, storage, raw: () => raw, writes: () => settingsWrites,
-    failSettings: () => { failSettings = true; } };
+    failSettings: ({alsoFailRollback = false} = {}) => { failSettings = true; failRollback = alsoFailRollback; } };
 }
 
 function videoProject(name = 'original.mp4') {
@@ -103,7 +106,29 @@ async function assertProtected(f, restored, original, { noAttachment = false, pr
 }
 
 for (const kind of ['audio', 'video']) {
-  test(`successful ${kind} replacement plus failed settings save cannot restore the wrong file`, async () => {
+  test(`the prior ${kind} reopens after a failed settings write without touching the live replacement`, async () => {
+    const original = { ...videoProject(), audioName:'original.wav' };
+    const files = {video:new File(['abc'], original.fileName), audio:new File(['123'], original.audioName)};
+    const f = fixture(original, files), first = f.session();
+    await first.persistence.restore();
+    await first.persistence.saveProject(true);
+    const replacement = new File(['xyz'], files[kind].name);
+    first.sources[kind + 'File'] = replacement;
+    f.failSettings();
+    await first.persistence.saveProject(true);
+    assert.equal(first.sources[kind + 'File'], replacement);
+    assert.equal(first.persistence.hasUnsavedChanges(), true);
+    const fresh = f.session();
+    await fresh.persistence.restore();
+    assert.equal(fresh.persistence.restorePhase, 'ready');
+    assert.equal(fresh.persistence.hasUnsavedChanges(), false);
+    assert.equal(await fresh.sources.videoFile.text(), 'abc');
+    assert.equal(await fresh.sources.audioFile.text(), '123');
+    assert.deepEqual(fresh.model(), original);
+    assert.equal(f.writes(), 1);
+  });
+
+  test(`failed settings save and failed ${kind} rollback cannot restore the wrong file`, async () => {
     const original = kind === 'video' ? videoProject() : { ...createDemoProject(), audioName: 'original.wav' };
     const originalFile = { name: kind === 'video' ? original.fileName : original.audioName, duration: 12 };
     const f = fixture(original, { [kind]: originalFile }), first = f.session();
@@ -113,10 +138,11 @@ for (const kind of ['audio', 'video']) {
     first.sources[`${kind}File`] = replacement;
     first.model()[kind === 'video' ? 'fileName' : 'audioName'] = replacement.name;
     first.persistence.persistMedia();
-    f.failSettings();
+    f.failSettings({alsoFailRollback:true});
     await first.persistence.saveProject();
     assert.deepEqual(JSON.parse(f.raw()), original);
     assert.deepEqual(f.storage.records.get(kind), replacement);
+    assert.deepEqual(f.storage.events, ['complete', 'error', 'abort']);
     for (let retry = 0; retry < 2; retry++) {
       const restored = f.session();
       await restored.persistence.restore();
@@ -143,7 +169,7 @@ for (const kind of ['video', 'audio']) {
     const replacement = new File([kind === 'video' ? 'aXc' : '1X3'], files[kind].name,
       { lastModified: files[kind].lastModified });
     clean.sources[kind + 'File'] = replacement;
-    f.failSettings();
+    f.failSettings({alsoFailRollback:true});
     await clean.persistence.saveProject(true);
     assert.equal(clean.persistence.hasUnsavedChanges(), true);
     assert.equal(f.storage.records.get(kind).size, files[kind].size);
@@ -164,7 +190,7 @@ for (const kind of ['video', 'audio']) {
     assert.equal(restored.persistence.restorePhase, 'failed');
     assert.equal(f.raw(), stored);
     assert.equal(f.writes(), 1);
-    assert.equal(f.storage.attempts.length, 1);
+    assert.deepEqual(f.storage.events, ['complete', 'error', 'abort'], 'relinking did not modify either record');
   });
 }
 
@@ -177,7 +203,7 @@ for (const actualDuration of [4, 11.999]) {
     first.model().duration = actualDuration;
     first.model().clips = [{ start: 0, end: actualDuration }];
     first.persistence.persistMedia();
-    f.failSettings();
+    f.failSettings({alsoFailRollback:true});
     await first.persistence.saveProject();
     assert.deepEqual(JSON.parse(f.raw()), original);
     assert.equal(f.storage.records.get('video').duration, actualDuration);

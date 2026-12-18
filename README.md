@@ -738,6 +738,8 @@ If autosave fails, the header shows a warning and highlights the **Project files
 
 **Storage:** media is stored in IndexedDB and editing state in localStorage. They are written separately; a failed save can leave them out of sync. Storage belongs to the current browser and origin; changing the host or port opens a different storage area. Clearing browser data, private browsing, or storage exhaustion can lose work. There is no cloud sync or remote backup.
 
+**If saving settings fails after a media change**, Moment checks whether the previous settings are still in place and tries to restore the files last saved with them. Your new files and edits stay open in the current tab. Free up space and press **Save** to try again. Closing the tab or a second storage failure can interrupt recovery.
+
 **Checking saved originals** — On localhost or HTTPS with Web Crypto, the editor reads each file in 4 MiB chunks and stores a content fingerprint with the browser settings. The first save and reopening can take longer for large files. A mismatch blocks automatic attachment of both tracks and keeps readable settings available for backup. The fingerprint stays out of project JSON. Older saves without a fingerprint use the existing name and playback checks until you save again. Check the originals before saving an older project.
 
 **Use one editor tab per browser profile and origin.** Tabs share a single saved project. When Moment detects that another tab changed or deleted the browser copy, it pauses autosave in this tab and keeps your edits open.

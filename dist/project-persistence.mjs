@@ -60,7 +60,8 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
     }
     function rememberSave(settings, video, audio) {
         savedSettings = settings;
-        // A replacement can have identical project JSON. Don't retain the retired files.
+        if (browserSettings !== null) store.confirmMedia?.(video, audio);
+        // A replacement can have identical project JSON.
         savedVideo = video ? new WeakSet([video]) : null;
         savedAudio = audio ? new WeakSet([audio]) : null;
     }
@@ -118,7 +119,12 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
                 try {
                     await saving;
                     if (revision !== saveRevision || recoveryBlocked(show)) return;
-                    if (current()) files = await identifyMedia(videoFile, audioFile);
+                    // Restoring the old pair does not authorize newer settings.
+                    // Only another media request or explicit Save can retry it.
+                    if (current()) {
+                        if (pendingMediaWrite) return;
+                        files = await identifyMedia(videoFile, audioFile);
+                    }
                 } catch (error) {
                     // The queue can recover from a failed write with a newer selection.
                     if (current()) throw error;
@@ -149,6 +155,18 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         catch (e) {
             if (revision !== saveRevision || recoveryBlocked(show))
                 return;
+            // IndexedDB may already have replaced the original files. Only
+            // restore them if the last confirmed settings still belong to us.
+            let waiting;
+            const rollback = store.restoreConfirmedMedia?.(() =>
+                waiting === persistence.pendingSave && revision === saveRevision &&
+                storageChanged() && !conflict && !readBlocked);
+            if (rollback) {
+                pendingMediaWrite = true;
+                waiting = persistence.pendingSave = rollback.catch(() => {});
+                await waiting;
+                if (waiting !== persistence.pendingSave || revision !== saveRevision) return;
+            }
             saveStatus(msg('errors.checkStorage'), false);
             if (show)
                 toast(msg('errors.storageBlocked'));

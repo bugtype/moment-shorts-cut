@@ -10,9 +10,11 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
     clearTimer = timer => clearTimeout(timer),
 } = {}) {
     let restoreNotice = msg('errors.restoring'), savedSettings, savedVideo, savedAudio, pendingMediaWrite = false;
+    let mediaReference = null;
     const persistence = {
         restorePhase: 'restoring',
         get restoreMessage() { return formatError(restoreNotice); },
+        get mediaReference() { return mediaReference; },
         set restoreMessage(value) { restoreNotice = value; },
         recoveryValid: false, recoveryBaseline: '', saveTimer: undefined, pendingSave: Promise.resolve(),
         recoveryBlocked, settingsUnavailable, hasUnsavedChanges, scheduleSave, saveProject, persistMedia, restore,
@@ -120,6 +122,7 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         persistence.restorePhase = 'restoring';
         persistence.restoreMessage = msg('errors.restoring');
         persistence.recoveryValid = false;
+        mediaReference = null;
         clearTimer(persistence.saveTimer);
         let recovered = null, cause = msg('errors.restoreFailed');
         try {
@@ -129,13 +132,13 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
                 const saved = JSON.parse(raw);
                 if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !Array.isArray(saved.clips) || !saved.clips.length)
                     throw new Error('Invalid saved project');
-                const files = takeLocalMedia(saved);
+                mediaReference = takeLocalMedia(saved);
                 recovered = readProjectDocument({
                     format: 'moment-project',
                     formatVersion: 1,
                     project: { ...saved, schemaVersion: saved.schemaVersion ?? 1 } });
                 replaceProject(recovered);
-                await sources.restore(getProject(), key => store.get(key), message => { cause = message; }, files);
+                await sources.restore(getProject(), key => store.get(key), message => { cause = message; }, mediaReference);
             }
             rememberSave(JSON.stringify(getProject()), sources.videoFile, sources.audioFile);
             persistence.restorePhase = 'ready';

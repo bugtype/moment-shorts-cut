@@ -4,18 +4,22 @@ const CHUNK_BYTES = 4 * 1024 * 1024;
 const identities = new WeakMap();
 const key = '__momentLocalMediaV1';
 
-async function fingerprint(file) {
+async function fingerprint(file, signal) {
     const chunks = new Uint8Array(32 * Math.ceil(file.size / CHUNK_BYTES));
     for (let offset = 0, index = 0; offset < file.size; offset += CHUNK_BYTES, index += 32) {
+        signal?.throwIfAborted();
         const bytes = await file.slice(offset, offset + CHUNK_BYTES).arrayBuffer();
+        signal?.throwIfAborted();
         chunks.set(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), index);
     }
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', chunks));
     return file.size + ':' + Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function identify(file) {
+function identify(file, signal) {
     if (!file || !globalThis.crypto?.subtle || !(file instanceof Blob)) return null;
+    // A cancelled relink must not reject an unrelated shared save.
+    if (signal) return fingerprint(file, signal);
     // File contents are immutable. Share in-flight reads and retry transient errors.
     if (!identities.has(file)) identities.set(file, fingerprint(file).catch(error => {
         identities.delete(file);
@@ -24,14 +28,14 @@ function identify(file) {
     return identities.get(file);
 }
 
-export async function identifyMedia(videoFile, audioFile) {
-    const [video, audio] = await Promise.all([identify(videoFile), identify(audioFile)]);
+export async function identifyMedia(videoFile, audioFile, signal) {
+    const [video, audio] = await Promise.all([identify(videoFile, signal), identify(audioFile, signal)]);
     return video || audio ? { video, audio } : null;
 }
 
-export async function matchesMedia(expected, videoFile, audioFile) {
+export async function matchesMedia(expected, videoFile, audioFile, signal) {
     if (expected === null) return true; // A legacy save has no content reference.
-    const actual = await identifyMedia(videoFile, audioFile);
+    const actual = await identifyMedia(videoFile, audioFile, signal);
     return !!actual && actual.video === expected?.video && actual.audio === expected?.audio;
 }
 

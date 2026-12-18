@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSessionMedia} from '../dist/session-media.mjs';
 import {createDemoProject} from '../dist/core/project.mjs';
+import {identifyMedia} from '../dist/media-identity.mjs';
 function element(duration=12){
  const listeners=new Map();let src=null;
  return {duration,readyState:2,currentSrc:'',get src(){return src||'';},set src(value){src=value;this.currentSrc=value;},
@@ -45,6 +46,42 @@ test('explicit confirmation, exact names, required sources, size limits and reco
   const f=fixture();change(f);assert.equal((await f.start()).ok,false);assert.equal(f.probes.length,0);assert.deepEqual(f.sources,f.beforeSources);
  }
  const f=fixture();assert.equal((await f.api.connect(f.files)).error.code,'CONFIRMATION_REQUIRED');assert.equal(f.probes.length,0);
+});
+test('cancel during a content check stops reading more chunks without granting stale access', async () => {
+ const f=fixture();
+ f.files.video=new File([new Uint8Array(5*1024*1024)],'original.mp4');
+ f.files.audio=new File(['a'],'voice.wav');
+ f.persistence.mediaReference=await identifyMedia(f.files.video,f.files.audio);
+ let release, reads=0;
+ const waiting=new Promise(resolve=>{release=resolve;});
+ f.files.video.slice=()=>{reads++;return {arrayBuffer:()=>waiting};};
+ const pending=f.start();
+ assert.equal(reads,1);
+ f.api.cancel();
+ release(new ArrayBuffer(0));
+ assert.equal((await pending).error.code,'CANCELLED');
+ assert.equal(reads,1);
+ assert.equal(f.probes.length,0);
+ assert.equal(f.api.mediaReady(),false);
+ assert.deepEqual(f.sources,f.beforeSources);
+});
+
+test('content verification rejects unreadable originals, stale requests and edits before creating URLs', async () => {
+ for(const reason of ['read','reference','edit']){
+  const f=fixture();
+  f.files.video=new File(['v'],'original.mp4');
+  f.files.audio=new File(['a'],'voice.wav');
+  f.persistence.mediaReference=await identifyMedia(f.files.video,f.files.audio);
+  if(reason==='read')f.files.video.slice=()=>{throw new DOMException('private details','NotReadableError');};
+  const pending=f.start();
+  if(reason==='reference')f.persistence.mediaReference=null;
+  if(reason==='edit')f.project().name='newer project';
+  const result=await pending;
+  assert.equal(result.error.code,reason==='read'?'MEDIA_ERROR':'CONFLICT');
+  assert.equal(f.probes.length,0);
+  assert.equal(f.api.mediaReady(),false);
+  assert.deepEqual(f.sources,f.beforeSources);
+ }
 });
 test('duration checks cover saved timeline and source endpoints, finite audio; failures release all temporary URLs',async()=>{
  for(const [index,duration] of [[0,11.999],[0,12.051],[0,Infinity],[1,0],[1,Infinity]]){

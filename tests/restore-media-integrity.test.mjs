@@ -19,12 +19,16 @@ function fixture(project, files = {}) {
     const urls = [], timers = new Set(), attached = [], statuses = [];
     const media = kind => {
       const events = new Map();
+      let src = '';
       return {
         duration: NaN, events,
         addEventListener: (name, callback) => events.set(name, callback),
         removeEventListener: name => events.delete(name),
-        removeAttribute() {},
+        removeAttribute() { src = ''; },
+        getAttribute() { return src || null; },
+        get src() { return src; },
         set src(value) {
+          src = value;
           attached.push([kind, value]);
           const file = urls.find(item => item.url === value).file;
           this.duration = file instanceof Blob ? 12 : file.duration;
@@ -33,7 +37,7 @@ function fixture(project, files = {}) {
       };
     };
     const video = media('video'), audio = media('audio');
-    const sources = createMediaSources({ video, audio }, {
+    const dependencies = {
       createURL: file => {
         const url = `blob:restore-${urls.length}`;
         urls.push({ file, url });
@@ -43,7 +47,8 @@ function fixture(project, files = {}) {
       createCanvas: () => ({ getContext: () => ({ drawImage() {} }), toDataURL: () => 'thumbnail' }),
       setTimer: callback => { timers.add(callback); return callback; },
       clearTimer: callback => timers.delete(callback),
-    });
+    };
+    const sources = createMediaSources({ video, audio }, dependencies);
     const store = createProjectStore(storage.factory);
     const persistence = createProjectPersistence({
       store, sources, getProject: () => model, replaceProject: next => { model = next; },
@@ -58,7 +63,8 @@ function fixture(project, files = {}) {
       setTimer: callback => { timers.add(callback); return callback; },
       clearTimer: callback => timers.delete(callback),
     });
-    const gate = createSessionMedia({ getProject: () => model, persistence, sources, video, audio });
+    const gate = createSessionMedia({ getProject: () => model, persistence, sources, video, audio },
+      {...dependencies, createVideo:() => media('probe'), createAudio:() => media('probe')});
     return { sources, persistence, gate, video, audio, urls, attached, statuses, timers,
       model: () => model, paused: () => paused };
   }
@@ -138,6 +144,19 @@ for (const kind of ['video', 'audio']) {
     await assertProtected(f, restored, original, { noAttachment: true, priorWrites: 1 });
     assert.equal(restored.urls.length, 0);
     assert.match(restored.persistence.restoreMessage, /일치하지 않습니다/);
+    const stored = f.raw();
+    const wrong = await restored.gate.connect({...files, [kind]:replacement}, {confirmed:true});
+    assert.equal(wrong.ok, false);
+    assert.equal(wrong.error.messageKey, 'shell.sessionMediaContent');
+    assert.equal(restored.urls.length, 0, 'reject before allocating probe or live URLs');
+    assert.equal(restored.gate.mediaReady(), false);
+    const right = await restored.gate.connect(files, {confirmed:true});
+    assert.equal(right.ok, true, 'the original bytes can be connected for this tab');
+    assert.equal(restored.gate.mediaReady(), true);
+    assert.equal(restored.persistence.restorePhase, 'failed');
+    assert.equal(f.raw(), stored);
+    assert.equal(f.writes(), 1);
+    assert.equal(f.storage.attempts.length, 1);
   });
 }
 

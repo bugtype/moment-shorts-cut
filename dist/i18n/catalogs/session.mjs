@@ -9,6 +9,11 @@ const entries = {
     "Relink originals for preview and export in this tab only. This does not repair or write browser storage. Matching names and durations do not prove file identity.",
     "仅在此标签页重新链接原始文件以预览和导出。此操作不会修复或写入浏览器存储。名称和时长相同并不能证明文件相同。"
   ],
+  "shell.sessionMediaCheckNotice": [
+    "저장한 원본과 파일 내용을 비교합니다. 편집 당시 파일을 그대로 선택하세요. 이번 탭에서만 연결되며 브라우저 저장소는 바뀌지 않습니다.",
+    "The editor will compare the file contents with the saved originals. Choose the exact files you edited. This link lasts for this tab only and leaves browser storage unchanged.",
+    "编辑器会核对文件内容。请选择编辑时使用的原始文件。连接仅在此标签页生效，不会更改浏览器存储。"
+  ],
   "shell.sessionMediaConfirmLabel": [
     "선택한 파일이 이 프로젝트의 원본임을 확인합니다.",
     "I confirm these are the original files for this project.",
@@ -78,6 +83,11 @@ const entries = {
     "선택한 파일 이름이 프로젝트의 원본 이름과 다릅니다.",
     "The selected file name does not match the project original.",
     "所选文件名与项目原始文件不匹配。"
+  ],
+  "shell.sessionMediaContent": [
+    "파일 이름은 같지만 저장한 원본과 내용이 다릅니다. 편집할 때 사용한 원본 파일을 선택하세요.",
+    "The names match, but the file contents differ. Select the original files you used for this edit.",
+    "文件名相同，但内容与保存的原始文件不符。请选择编辑时使用的原始文件。"
   ],
   "shell.sessionMediaDuration": [
     "선택한 영상 길이가 프로젝트 원본과 다릅니다.",

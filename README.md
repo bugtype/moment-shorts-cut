@@ -416,8 +416,8 @@ Download the connected files separately from your settings backup:
 
 Neither action applies cuts, offsets, volumes, speed, text or effects, transcodes,
 uploads media, pauses, seeks or changes project/history/storage. Project JSON still
-contains no media. A missing source cannot be recovered by this download; a relinked
-file is the file you supplied, not cryptographically proven to be the original.
+contains no media. This download only copies the attached file. Keep your own
+originals, especially for older saves that lack content fingerprints.
 
 The project must be ready or have a confirmed session-only media connection.
 Busy states, unavailable recovery media and stale actions are blocked;
@@ -816,6 +816,11 @@ elements must finish loading before playback access is enabled.
 | Reload | Original files must be supplied again; this is not persistence repair |
 
 Names must match, but matching names/durations **do not prove file identity**.
+When a browser save includes content fingerprints, relinking compares both files
+before loading either one. Use the exact originals, including any embedded metadata.
+Changing the modification date alone is fine. If a file differs, select the correct
+file, confirm again and retry. Older saves without fingerprints still require your
+own verification.
 Video must cover the stored duration and all clips; it cannot be shorter and may
 exceed the stored duration by at most 0.05 seconds. Added audio must have a finite
 positive duration; no stored audio duration exists for comparison. The existing

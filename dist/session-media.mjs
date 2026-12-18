@@ -1,4 +1,5 @@
 import { message } from './i18n.mjs';
+import { matchesMedia } from './media-identity.mjs';
 
 // Session-only recovery capability. This owner never writes project or storage state.
 export function createSessionMedia({ getProject, persistence, sources, video, audio, blocked = () => false }, {
@@ -41,6 +42,7 @@ export function createSessionMedia({ getProject, persistence, sources, video, au
         } catch { /* Keep recovery blocked if the old native source cannot be restored. */ }
     }
     function dispose(request, rollback) {
+        request.read?.abort();
         request.waiters.forEach(reject => reject(error('CANCELLED', 'Cancelled')));
         request.waiters.clear();
         if (rollback && request.attaching) {
@@ -99,7 +101,7 @@ export function createSessionMedia({ getProject, persistence, sources, video, au
         if (persistence.restorePhase !== 'failed' || !persistence.recoveryValid)
             return { ok: false, error: error('RECOVERY_REQUIRED', 'Unavailable') };
         if (blocked()) return { ok: false, error: error('BUSY', 'Busy') };
-        const project = getProject(), signature = JSON.stringify(project);
+        const project = getProject(), signature = JSON.stringify(project), reference = persistence.mediaReference;
         const registry = [sources.videoFile, sources.audioFile, sources.sourceURL, sources.audioURL];
         const request = { id: generation, urls: new Set(), probes: [], waiters: new Set(), attaching: false, attached: new Map(),
             previousVideo: video.getAttribute('src'), previousAudio: audio.getAttribute('src') };
@@ -108,7 +110,7 @@ export function createSessionMedia({ getProject, persistence, sources, video, au
         const check = () => {
             if (!owns()) throw error('CANCELLED', 'Cancelled');
             if (blocked() || persistence.restorePhase !== 'failed' || !persistence.recoveryValid ||
-                getProject() !== project || JSON.stringify(getProject()) !== signature ||
+                getProject() !== project || JSON.stringify(getProject()) !== signature || persistence.mediaReference !== reference ||
                 [sources.videoFile, sources.audioFile, sources.sourceURL, sources.audioURL].some((value, index) => value !== registry[index]))
                 throw error('CONFLICT', 'Stale');
         };
@@ -122,6 +124,18 @@ export function createSessionMedia({ getProject, persistence, sources, video, au
             if (project.kind === 'video' && (!vf || !Number.isFinite(vf.size) || vf.size < 0 || vf.size > 500 * 1024 * 1024)) throw error('INVALID_MEDIA', 'Video');
             if (project.audioName && (!af || !Number.isFinite(af.size) || af.size < 0 || af.size > 100 * 1024 * 1024)) throw error('INVALID_MEDIA', 'Audio');
             if ((vf && vf.name !== project.fileName) || (af && af.name !== project.audioName)) throw error('INVALID_MEDIA', 'Name');
+            if (reference != null) {
+                request.read = new AbortController();
+                let matches;
+                try {
+                    matches = await matchesMedia(reference, vf, af, request.read.signal);
+                } catch {
+                    check();
+                    throw error('MEDIA_ERROR', 'Failed');
+                }
+                check();
+                if (!matches) throw error('INVALID_MEDIA', 'Content');
+            }
             const staged = [];
             for (const [file, create, element] of [[vf, createVideo, video], [af, createAudio, audio]]) {
                 if (!file) continue;

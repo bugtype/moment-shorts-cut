@@ -48,8 +48,10 @@ test('Save shortcut leaves editing, composition, modifiers and unavailable owner
 async function appFixture() {
   const f = await createAppFixture(), writes = [];
   let fail = false;
+  const store = f.context.localStorage.setItem;
   f.context.localStorage.setItem = (key, value) => {
     if (fail) throw new DOMException('Quota failure', 'QuotaExceededError');
+    store(key, value);
     writes.push([key, value]);
   };
   const run = code => vm.runInContext(code, f.context);

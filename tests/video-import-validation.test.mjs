@@ -76,7 +76,9 @@ async function fixture(withVideo = false) {
     history = [JSON.stringify(state)]; future = [JSON.stringify(state)]; current = 4; selected = 0;
   `, f.context);
   await Promise.resolve();
-  raw = JSON.stringify(f.evaluate('state'));
+  // Establish the original project through this tab, before observing import writes.
+  await vm.runInContext('saveProject()', f.context);
+  raw = f.context.localStorage.getItem('moment-state-v1');
   const storage = createMediaStorageFixture([
     ['audio', f.context.oldAudio], ...(withVideo ? [['video', f.context.oldVideo]] : []),
   ]);

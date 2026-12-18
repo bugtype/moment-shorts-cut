@@ -91,7 +91,8 @@ test('a media swap during a slow read cannot pair the old content with a new pro
   const sources = {videoFile:null, audioFile:old};
   const persistence = createProjectPersistence({
     sources, getProject:() => project, store:{setMedia:async () => {}}, saveStatus() {}, toast() {},
-  }, {writeSettings:(_key, value) => writes.push(JSON.parse(value))});
+  }, {readSettings:() => writes.length ? JSON.stringify(writes.at(-1)) : null,
+    writeSettings:(_key, value) => writes.push(JSON.parse(value))});
   persistence.restorePhase = 'ready';
   project.audioName = old.name;
   const save = persistence.saveProject(true);

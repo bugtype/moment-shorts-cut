@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 export async function mountLeaveGuard(f) {
   const events = new Map(), writes = [];
   f.context.window.addEventListener = (name, callback) => events.set(name, callback);
-  f.context.localStorage.setItem = (key, value) => writes.push([key,value]);
+  const store = f.context.localStorage.setItem;
+  f.context.localStorage.setItem = (key, value) => { store(key, value); writes.push([key,value]); };
   vm.runInContext('bindUi(app); renderInspector()', f.context);
   await vm.runInContext('saveProject()', f.context);
   return () => {

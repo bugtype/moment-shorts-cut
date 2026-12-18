@@ -10,7 +10,8 @@ import {createDemoProject} from '../dist/core/project.mjs';
 async function appFixture() {
   const f = await createAppFixture(), storage = createMediaStorageFixture(), writes = [], events = new Map();
   f.context.generatedStore = createProjectStore(storage.factory);
-  f.context.localStorage.setItem = (key, value) => writes.push([key, value]);
+  const store = f.context.localStorage.setItem;
+  f.context.localStorage.setItem = (key, value) => { store(key, value); writes.push([key, value]); };
   f.context.window.addEventListener = (name, callback) => events.set(name, callback);
   const run = code => vm.runInContext(code, f.context);
   run('Object.assign(projectStore, generatedStore); bindUi(app)');
@@ -69,7 +70,8 @@ test('actual leave guard tracks a failed media-only deletion even when metadata 
 function persistenceFixture(store) {
   const project = createDemoProject(), sources = {videoFile:null, audioFile:null}, writes = [];
   const persistence = createProjectPersistence({store, sources, getProject:() => project,
-    saveStatus() {}, toast() {}, pause() {}}, {clearTimer() {}, writeSettings:(_key, value) => writes.push(value)});
+    saveStatus() {}, toast() {}, pause() {}}, {clearTimer() {}, readSettings:() => writes.at(-1) ?? null,
+      writeSettings:(_key, value) => writes.push(value)});
   persistence.restorePhase = 'ready';
   return {project, sources, persistence, writes};
 }

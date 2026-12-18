@@ -738,7 +738,7 @@ If autosave fails, the header shows a warning and highlights the **Project files
 - To keep both versions, choose **Project files → Save settings** in each tab you need. Keep the original media separately. The JSON contains only settings.
 - To replace the browser copy with this tab’s settings and media, choose **Save → Overwrite**. This resumes autosave. Canceling leaves it paused.
 
-Changes can still race before the browser delivers the notification. There is no automatic merge or recovery of a previous overwrite.
+Moment also checks the saved settings before queuing media writes and again before saving the settings. Two tabs can still write concurrently after these checks. There is no automatic merge or recovery of a previous overwrite.
 
 **Failed save after replacing, removing or resetting media** — Once storage is writable again, click **Save** to retry, even when no files remain attached. Background autosave does not retry a failed media write. The editor treats a replacement as unsaved until both the media and its settings have been saved, even if the file name and settings look unchanged. Browsers may skip the exit warning. Retrying cannot restore removed files or repair failed startup recovery.
 

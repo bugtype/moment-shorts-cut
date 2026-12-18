@@ -142,9 +142,10 @@ export async function createAppFixture({sessionMediaDependencies = {}, fontSet, 
     body: element('body'), fonts: fontSet || { ready: Promise.resolve() },
     createElement: () => element('canvas-' + (++canvasCount)),
   };
+  const storage = new Map();
   const context = vm.createContext({
     document: doc, window: { addEventListener() {} }, Image: class { complete = false; },
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); } },
     requestAnimationFrame(callback) {
       pendingFrames.set(++rafCounter, callback);
       return rafCounter;

@@ -14,8 +14,10 @@ async function appFixture() {
   f.context.window.addEventListener = (name, callback) => events.set(name, callback);
   f.context.setTimeout = (callback, delay) => { const timer = {callback,delay}; timers.push(timer); return timer; };
   f.context.clearTimeout = timer => { if (timer) timer.cancelled = true; };
+  const store = f.context.localStorage.setItem;
   f.context.localStorage.setItem = (key, value) => {
     if (fail) throw new DOMException('Synthetic quota failure', 'QuotaExceededError');
+    store(key, value);
     writes.push([key,value]);
   };
   vm.runInContext('bindUi(app)', f.context);
@@ -39,9 +41,9 @@ async function twoTabs() {
   f.context.writeMedia = async (...files) => media.push(files);
   f.run('projectStore.setMedia = writeMedia');
   const notify = (name = key, area = storage) => f.events.get('storage')({key:name, storageArea:area, newValue:raw});
-  const change = name => {
+  const change = (name, send = true) => {
     raw = name === null ? null : JSON.stringify({...f.evaluate('state'), name});
-    notify(name === null ? null : key);
+    if (send) notify(name === null ? null : key);
   };
   return {...f, change, notify, media, stored:() => JSON.parse(raw)?.name};
 }
@@ -95,6 +97,31 @@ test('overwrite confirmation is one-shot, tied to the latest observed save and r
   assert.equal(f.stored(), 'Resumed');
 });
 
+for (const step of ['settings', 'media', 'waiting']) {
+  test(`a delayed storage event cannot hide an external change before writing ${step}`, async () => {
+    const f = await twoTabs(), waiting = deferred();
+    f.run("edit(() => state.name = 'Local')");
+    let save;
+    if (step === 'waiting') {
+      f.context.pending = waiting.promise;
+      save = f.run('persistence.pendingSave = pending; saveProject()');
+    }
+    f.change('Remote', false);
+    if (step === 'media') f.run('persistMedia()');
+    if (step === 'settings') await f.run('saveProject()');
+    waiting.resolve();
+    await save;
+    assert.deepEqual(f.media, []);
+    assert.deepEqual(f.writes, []);
+    assert.equal(f.stored(), 'Remote');
+    assert.equal(f.element('#saveStatusText').getAttribute('data-i18n'), 'errors.saveConflict');
+    f.notify();
+    f.element('#saveButton').onclick();
+    await f.element('#confirmOverwrite').onclick({});
+    assert.equal(f.stored(), 'Local');
+  });
+}
+
 test('an external save while a media write is in flight prevents the old settings from publishing', async () => {
   const f = await twoTabs(), writing = deferred();
   f.context.writeMedia = () => writing.promise;
@@ -125,6 +152,25 @@ test('a replaced modal or changed local project cannot reuse an overwrite decisi
   assert.deepEqual(f.media, []);
   assert.equal(f.stored(), 'Other tab');
   assert.equal(f.leaves().prevented, true);
+});
+
+test('a transient storage read failure protects writes without asking to overwrite a nonexistent conflict', async () => {
+  const f = await twoTabs();
+  await f.run('saveProject(true)');
+  const read = f.context.localStorage.getItem, previous = f.stored();
+  f.context.localStorage.getItem = () => { throw new DOMException('Denied', 'SecurityError'); };
+  f.run("edit(() => state.name = 'Pending retry'); persistMedia()");
+  await f.run('saveProject(true)');
+  assert.equal(f.stored(), previous);
+  assert.equal(f.leaves().prevented, true);
+  assert.equal(f.element('#saveStatusText').getAttribute('data-i18n'), 'errors.checkStorage');
+  assert.equal(f.evaluate('!!modal.open'), false);
+  assert.deepEqual(f.media, []);
+  f.context.localStorage.getItem = read;
+  await f.run('saveProject(true)');
+  assert.equal(f.stored(), 'Pending retry');
+  assert.equal(f.leaves().prevented, false);
+  assert.equal(f.media.length, 1);
 });
 
 test('unrelated storage, stale events and an unchanged saved value never suspend the editor', async () => {
@@ -285,7 +331,7 @@ async function persistenceFixture(raw = null, files = {}) {
     readSettings:() => native.raw,
     writeSettings:(key,value) => {
       if (native.fail) throw new DOMException('Synthetic settings failure','QuotaExceededError');
-      writes.push([key,value]); native.afterWrite();
+      native.raw = value; writes.push([key,value]); native.afterWrite();
     },
     clearTimer() {}, setTimer() {},
   });

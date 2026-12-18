@@ -15,7 +15,7 @@ test('media persistence, recording and export ownership', async () => {
   let savedJson=JSON.stringify({fileName:'old.mp4'}),jsonWrites=0;
   try{
    Object.assign(appStore,createProjectStore(mediaFixture.factory));
-   context.localStorage.setItem=(key,value)=>{assert.equal(key,'moment-state-v1');savedJson=value;jsonWrites++;};
+   context.localStorage.setItem=(key,value)=>{assert.equal(key,'moment-state-v1');originalSetItem(key,value);savedJson=value;jsonWrites++;};
    context.fixtureVideo={name:'new.mp4'};context.fixtureAudio={name:'voice.wav'};
    mediaFixture.failures.push(new Error('synthetic quota failure'));
    await vm.runInContext('state=initial();state.kind="video";state.fileName=fixtureVideo.name;sources.videoFile=fixtureVideo;sources.audioFile=null;persistMedia();sources.audioFile=fixtureAudio;state.audioName=fixtureAudio.name;persistMedia();saveProject()',context);

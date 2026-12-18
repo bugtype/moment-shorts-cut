@@ -11,7 +11,8 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
 } = {}) {
     let restoreNotice = msg('errors.restoring'), savedSettings, savedVideo, savedAudio, pendingMediaWrite = false;
     const settingsKey = 'moment-state-v1';
-    let mediaReference = null, browserSettings = null, saveRevision = 0, conflict = false;
+    let mediaReference = null, browserSettings = null, saveRevision = 0;
+    let conflict = false, readBlocked = false;
     const persistence = {
         restorePhase: 'restoring',
         get restoreMessage() { return formatError(restoreNotice); },
@@ -20,18 +21,28 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         recoveryValid: false, recoveryBaseline: '', saveTimer: undefined, pendingSave: Promise.resolve(),
         recoveryBlocked, settingsUnavailable, hasUnsavedChanges, scheduleSave, saveProject, persistMedia, restore, storageChanged,
     };
-    function storageChanged(key) {
-        if ((key !== null && key !== settingsKey) || persistence.restorePhase === 'failed') return;
+    function storageChanged(key = settingsKey) {
+        if ((key !== null && key !== settingsKey) || persistence.restorePhase === 'failed') return false;
         // Events can arrive late. Compare the live record, never adopt another tab's project.
         let latest;
-        try { latest = readSettings(settingsKey); } catch { /* Pause until it is readable. */ }
-        if (latest === browserSettings) return;
-        browserSettings = latest;
+        try { latest = readSettings(settingsKey); } catch {
+            // Keep the last readable copy for comparison on explicit retry.
+            readBlocked = true;
+            suspendWrites('errors.checkStorage');
+            return false;
+        }
+        if (latest !== browserSettings) {
+            browserSettings = latest;
+            conflict = true;
+            suspendWrites('errors.saveConflict');
+        }
+        return true;
+    }
+    function suspendWrites(reason) {
         saveRevision++;
-        conflict = true;
         clearTimer(persistence.saveTimer);
         store.invalidateMedia?.();
-        if (persistence.restorePhase === 'ready') saveStatus(msg('errors.saveConflict'), false);
+        if (persistence.restorePhase === 'ready') saveStatus(msg(reason), false);
     }
     function recoveryBlocked(show = true) {
         if (persistence.restorePhase === 'ready')
@@ -60,13 +71,13 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         if (persistence.restorePhase === 'failed')
             return JSON.stringify(getProject()) !== persistence.recoveryBaseline;
         return persistence.restorePhase === 'ready' &&
-            (conflict || pendingMediaWrite || changedFile(savedVideo, sources.videoFile) || changedFile(savedAudio, sources.audioFile) ||
+            (conflict || readBlocked || pendingMediaWrite || changedFile(savedVideo, sources.videoFile) || changedFile(savedAudio, sources.audioFile) ||
                 JSON.stringify(getProject()) !== savedSettings ||
                 store.hasStoredMedia?.(sources.videoFile, sources.audioFile) === false);
     }
     function scheduleSave() {
         clearTimer(persistence.saveTimer);
-        if (conflict || recoveryBlocked(false))
+        if (conflict || readBlocked || recoveryBlocked(false))
             return;
         saveStatus(msg('errors.saving'));
         persistence.saveTimer = setTimer(() => saveProject(), 500);
@@ -75,13 +86,18 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         clearTimer(persistence.saveTimer);
         if (recoveryBlocked(show))
             return;
+        if (show) {
+            if (!storageChanged()) return toast(msg('errors.storageBlocked'));
+            if (readBlocked && conflict) saveStatus(msg('errors.saveConflict'), false);
+            readBlocked = false;
+        }
+        if (readBlocked) return;
         const revision = saveRevision;
         if (conflict) {
             if (!show) return;
             const settings = JSON.stringify(getProject()), {videoFile, audioFile} = sources;
             return confirmOverwrite?.(() => {
-                storageChanged(settingsKey);
-                if (browserSettings === undefined) return toast(msg('errors.storageBlocked'));
+                if (!storageChanged()) return toast(msg('errors.storageBlocked'));
                 if (!conflict || revision !== saveRevision || settings !== JSON.stringify(getProject()) ||
                     videoFile !== sources.videoFile || audioFile !== sources.audioFile)
                     return toast(msg('errors.overwriteStale'));
@@ -92,7 +108,7 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         }
         try {
             if (show && (sources.videoFile || sources.audioFile || pendingMediaWrite))
-                persistMedia();
+                queueMedia();
             let saving, videoFile, audioFile, files;
             const current = () => saving === persistence.pendingSave &&
                 videoFile === sources.videoFile && audioFile === sources.audioFile;
@@ -113,6 +129,8 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
             const project = getProject(), settings = JSON.stringify(project);
             const local = withLocalMedia(project, files);
             const raw = local === project ? settings : JSON.stringify(local);
+            // A storage event can still be pending while a slow media write or hash settles.
+            if (!storageChanged() || revision !== saveRevision || conflict) return;
             writeSettings(settingsKey, raw);
             browserSettings = raw;
             // Remember the exact successful write, not a later in-memory edit.
@@ -139,19 +157,27 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
     function persistMedia() {
         if (conflict || recoveryBlocked(false))
             return;
+        if (readBlocked || !storageChanged() || conflict) {
+            pendingMediaWrite = true;
+            return;
+        }
+        queueMedia();
+    }
+    function queueMedia() {
         // A requested deletion still needs a retry when no files remain attached.
         pendingMediaWrite = true;
         const saving = persistence.pendingSave = store.setMedia(sources.videoFile, sources.audioFile);
         saving.then(() => {
             if (persistence.pendingSave === saving) pendingMediaWrite = false;
         }, () => {
-            if (persistence.pendingSave === saving && !conflict && !recoveryBlocked(false))
+            if (persistence.pendingSave === saving && !conflict && !readBlocked && !recoveryBlocked(false))
                 saveStatus(msg('errors.mediaSave'), false);
         });
     }
     async function restore() {
         saveRevision++;
         conflict = false;
+        readBlocked = false;
         persistence.restorePhase = 'restoring';
         persistence.restoreMessage = msg('errors.restoring');
         persistence.recoveryValid = false;
@@ -175,7 +201,8 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
             }
             rememberSave(JSON.stringify(getProject()), sources.videoFile, sources.audioFile);
             persistence.restorePhase = 'ready';
-            if (conflict) saveStatus(msg('errors.saveConflict'), false);
+            if (readBlocked) saveStatus(msg('errors.checkStorage'), false);
+            else if (conflict) saveStatus(msg('errors.saveConflict'), false);
             else saveStatus(raw === null ? msg('errors.saveInBrowser') : msg('errors.projectRestored'));
         }
         catch (e) {

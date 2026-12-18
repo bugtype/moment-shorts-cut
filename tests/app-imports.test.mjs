@@ -37,7 +37,7 @@ test('browser command API, imports and subtitle output guards', async () => {
    assert.equal(evaluate('state.zoom'),1.5,timing);assert.equal(evaluate('state.name'),'atomic command');
    assert.equal(evaluate('selected'),1);assert.equal(evaluate('current'),8);
    const finalState=evaluate('state');let saved;
-   context.localStorage.setItem=(key,value)=>{if(key==='moment-state-v1')saved=JSON.parse(value);};
+   context.localStorage.setItem=(key,value)=>{concurrencySetItem(key,value);if(key==='moment-state-v1')saved=JSON.parse(value);};
    await vm.runInContext('saveProject()',context);assert.deepEqual(saved,finalState);
    assert.equal(evaluate('history.length'),2);
    vm.runInContext('undo()',context);

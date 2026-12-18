@@ -212,7 +212,8 @@ for (const type of ['versionchange', 'close']) {
       store:f.store, sources:{videoFile:video,audioFile:audio}, getProject:() => project,
       saveStatus:value => statuses.push(value), toast() {}, pause() {},
     }, {
-      clearTimer() {}, writeSettings:(key,value) => writes.push([key,JSON.parse(value)]),
+      clearTimer() {}, readSettings:() => writes.length ? JSON.stringify(writes.at(-1)[1]) : null,
+      writeSettings:(key,value) => writes.push([key,JSON.parse(value)]),
     });
     persistence.restorePhase = 'ready';
     await persistence.saveProject(true);
@@ -234,6 +235,7 @@ function persistenceFixture(storage, video = null, audio = null) {
     saveStatus:(value, ok) => statuses.push([value, ok]), toast:value => notices.push(value), pause() {},
   }, {
     clearTimer() {}, setTimer:callback => { timers.push(callback); return callback; },
+    readSettings:() => settings.length ? JSON.stringify(settings.at(-1)[1]) : null,
     writeSettings:(key,value) => settings.push([key,JSON.parse(value)]),
   });
   persistence.restorePhase = 'ready';

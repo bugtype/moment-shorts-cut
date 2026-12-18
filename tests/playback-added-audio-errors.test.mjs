@@ -67,6 +67,44 @@ const rejectAudio = (f, index = 0, name = 'NotAllowedError') => {
   f.attempts[index].reject(failure);
 };
 
+for (const failure of ['seek', 'play', 'frame']) {
+  test(`manual play rolls back both players after synchronous ${failure} failure and can retry`, async () => {
+    const f = await fixture(), video = f.element('#sourceVideo'), audio = f.element('#sourceAudio');
+    vm.runInContext("state.kind = 'video'; state.fileName = 'source.mp4'; sources.videoFile = {name:state.fileName}", f.context);
+    const before = snapshot(f), request = f.context.requestAnimationFrame;
+    let failed = false, time = 0;
+    const failOnce = () => {
+      if (failed) return;
+      failed = true;
+      throw new DOMException('Synthetic setup failure', 'InvalidStateError');
+    };
+    video.play = async () => { video.paused = false; };
+    video.pause = () => { video.paused = true; };
+    Object.defineProperty(audio, 'currentTime', {get:() => time, set(value) {
+      if (failure === 'seek') failOnce();
+      time = value;
+    }});
+    audio.play = () => {
+      if (failure === 'play') failOnce();
+      audio.paused = false;
+      return Promise.resolve();
+    };
+    if (failure === 'frame') f.context.requestAnimationFrame = callback => { failOnce(); return request(callback); };
+    await vm.runInContext('play()', f.context);
+    assert.equal(failed, true);
+    assert.equal(f.evaluate('playing'), false);
+    assert.equal(video.paused, true);
+    assert.equal(audio.paused, true);
+    assert.equal(f.pendingFrames.size, 0);
+    assert.equal(f.element('#toast').getAttribute('data-i18n'), 'shell.playError');
+    assert.deepEqual(snapshot(f), before);
+    await vm.runInContext('play()', f.context);
+    assert.equal(f.evaluate('playing'), true);
+    assert.equal(f.pendingFrames.size, 1);
+    vm.runInContext('pause()', f.context);
+  });
+}
+
 for (const exporting of [false, true]) {
   for (const offset of [0, 2]) {
     test(`added-audio rejection at offset ${offset} stops ${exporting ? 'export without publishing' : 'preview'}`, async () => {

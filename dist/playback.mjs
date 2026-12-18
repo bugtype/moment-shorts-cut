@@ -206,7 +206,6 @@ export function createPlayback(app, {
                 return;
             }
             if (stopForVideoError() || stopForAudioError()) return;
-            pendingRestart = null;
             app.playing = true;
             app.lastTick = clock();
             app.lastDrawTime = -Infinity;
@@ -216,13 +215,13 @@ export function createPlayback(app, {
             if (app.frameHandle)
                 cancelFrame(app.frameHandle);
             app.frameHandle = requestFrame(tick);
+            pendingRestart = null;
         }
         catch {
             if (!owns()) { stale(); return; }
-            if (automatic) pause();
-            if (app.exporting)
-                app.stopExport(true);
-            app.toast(message('shell.playError'));
+            // A synchronous failure can happen after native playback starts but
+            // before the frame loop is scheduled. Stop both elements for a clean retry.
+            stopAndReportPlaybackError();
         }
     }
 

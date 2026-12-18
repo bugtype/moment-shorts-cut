@@ -1,12 +1,17 @@
-// Pure pre-speed timeline mapping. The app owns cache identity and invalidation.
-// Entries retain authored clip references; no validation, rounding or clock conversion.
+// The app owns cache identity and invalidation. Calculate each length before
+// adding it so a listed endpoint is also a valid edit and template boundary.
+const addClip = (offset, clip) => offset + (clip.end - clip.start);
+export const timelineDuration = project => project.clips.reduce(addClip, 0);
+export const outputDuration = project => timelineDuration(project) / project.speed;
+
+// Index entries retain authored clip references and pre-speed offsets.
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export function buildTimelineEntries(clips) {
     let total = 0;
     const entries = clips.map((clip, index) => {
         const entry = { clip, index, offset: total };
-        total += clip.end - clip.start;
+        total = addClip(total, clip);
         return entry;
     });
     return { entries, total };

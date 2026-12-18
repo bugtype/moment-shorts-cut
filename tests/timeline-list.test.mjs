@@ -4,6 +4,8 @@ import {prepareCommand,commandDefinition} from '../dist/core/commands.mjs';
 import {createDemoProject,validateProject} from '../dist/core/project.mjs';
 import {createEditorService} from '../dist/integration/editor-service.mjs';
 import {createMcpToolAdapter} from '../dist/integration/mcp-adapter.mjs';
+import {buildTimelineEntries} from '../dist/timeline-index.mjs';
+import {saveCustomTemplate} from '../dist/template-catalog.mjs';
 const list=(p,args={})=>prepareCommand(p,'timeline.list',args);
 
 test('timeline pages preserve source order and playback prefix clocks across all 1000 clips',()=>{
@@ -34,6 +36,28 @@ test('timeline pages preserve source order and playback prefix clocks across all
 test('tiny valid intervals expose actual floating-point positions without fabricated width',()=>{
  const p=createDemoProject();p.duration=86400;p.clips=[{start:0,end:86400},{start:0,end:Number.MIN_VALUE}];validateProject(p);
  const row=list(p,{offset:1}).data.clips[0];assert.equal(row.sourceEnd,Number.MIN_VALUE);assert.equal(row.timelineStart,86400);assert.equal(row.timelineEnd,86400);
+});
+
+test('the final listed cut is a valid edit endpoint in summaries, plans and templates', () => {
+  for (const speed of [.25, 1, 1.333, 4]) {
+    const p = createDemoProject();
+    p.clips = [{start:0, end:.1005}, {start:1.1, end:2.1}];
+    p.speed = speed;
+    const {timelineEnd, outputEnd} = list(p).data.clips.at(-1);
+    assert.equal(timelineEnd, buildTimelineEntries(p.clips).total);
+    const summary = prepareCommand(p, 'project.summary', {}).data;
+    assert.equal(summary.timelineDuration, timelineEnd);
+    assert.equal(summary.outputDuration, outputEnd);
+    assert.equal(prepareCommand(p, 'render.plan', {}).data.output.duration, outputEnd);
+    const captions = [{start:0, end:timelineEnd, basis:'timeline', text:'Full timeline'}];
+    assert.equal(prepareCommand(p, 'captions.append', {captions}).project.captions.at(-1).end, timelineEnd);
+    const card = {id:'full', patch:{text:'Full output', start:0, end:outputEnd}};
+    const added = prepareCommand(p, 'overlays.add', card).project;
+    assert.equal(saveCustomTemplate('Full', added).cards[0].end, 1);
+    const applied = prepareCommand(p, 'template.apply', {templateId:'hook-result', withContent:true});
+    assert.equal(applied.project.overlays.at(-1).end, outputEnd);
+    assert.throws(() => prepareCommand(p, 'credit.update', {patch:{end:outputEnd + 1e-10}}));
+  }
 });
 
 test('invalid pagination rejects atomically and timeline reads stay outside batches',()=>{

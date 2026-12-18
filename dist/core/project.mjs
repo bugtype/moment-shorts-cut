@@ -65,8 +65,7 @@ export function assertProjectFileSize(byteLength) {
 export const MAX_CLIPS = 1000;
 export const FORMAT = 'moment-project';
 export const FORMAT_VERSION = 1;
-export const timelineDuration = p => p.clips.reduce((sum, c) => sum + c.end - c.start, 0);
-export const outputDuration = p => timelineDuration(p) / p.speed;
+export { timelineDuration, outputDuration } from '../timeline-index.mjs';
 
 export const clipSchema = object({
   start: number(0, 86400),

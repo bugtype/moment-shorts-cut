@@ -1,4 +1,5 @@
 import { t, translateFor } from './i18n.mjs';
+import { outputDuration } from './timeline-index.mjs';
 import { applyDesignPreset } from './typography.mjs';
 import { defaultEnhancements, newCard, projectStructure, migrateSceneLayers } from './effects.mjs';
 
@@ -60,7 +61,7 @@ function builtInTemplateCards(template, total) {
 
 export function applyTemplate(project, template, withContent = false) {
   const existingText = { lines:[...project.design.title.lines], credit:project.design.credit.text };
-  const total = project.clips.reduce((sum, clip) => sum + clip.end - clip.start, 0) / project.speed;
+  const total = outputDuration(project);
   if (template.custom) {
     Object.assign(project, structuredClone(template.settings));
     project.templateId = template.id;
@@ -111,7 +112,7 @@ export function applyTemplate(project, template, withContent = false) {
 }
 
 export function saveCustomTemplate(name, project, {id} = {}) {
-  const total = project.clips.reduce((sum, clip) => sum + clip.end - clip.start, 0) / project.speed;
+  const total = outputDuration(project);
   const settings = visualPreset(project);
   for (const layer of [settings.design.title, settings.design.credit]) {
     layer.start = Math.min(total, Math.max(0, layer.start)) / total;

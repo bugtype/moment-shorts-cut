@@ -9,7 +9,7 @@
 | 전체 회귀 | `npm test` · [CI](https://github.com/bugtype/moment-shorts-cut/actions/workflows/ci.yml) | 문법·공통 명령·모의 DOM/미디어, 실제 CLI/stdio 프로세스·파일 입출력·로컬 HTTP |
 | 서비스 사용 | `node examples/use-editor-service.mjs` | 공통 명령·검증·모의 미디어 작업 제공자; 실제 인코딩 아님 |
 | MCP 왕복 | `node examples/use-mcp-client.mjs` | 실제 로컬 stdio의 가져오기·편집·오류 복구·JSON/SRT 추출·새 세션 복원 |
-| 실제 브라우저 증거 | [2026-10-23 기록](docs/BROWSER_QA.md) | 명시된 Chromium/macOS와 4초 합성 영상만 해당 |
+| 실제 브라우저 증거 | [2026-12-18 기록](docs/BROWSER_QA_2026-12-18.md) · [2026-10-23 기록](docs/BROWSER_QA.md) | Chrome의 탭 간 저장·복구, 대용량 파일 대조, 자막·클립 성능과 Chrome·WebKit의 4초 합성 출력 및 제한 |
 | 출력 검정 도구 | [실행 방법과 제한](docs/EXPORT_QA.md) | 합성 입력·분석기 검정·시간표·취소 모델; 실제 앱 출력과 구별 |
 
 설치·전체 검사·선택 Python SDK의 조건은 [기여 안내](CONTRIBUTING.md#개발-환경)에 있습니다. 테스트 개수는 이 문서에서 별도로 유지하지 않습니다.

@@ -48,5 +48,26 @@
   .header-actions .button { min-width:38px; padding:0 5px }
 }
 
+/* Autosaves have no toast. Use the space below the buttons when ordinary
+   status text is hidden. Startup recovery has its own full-width warning. */
+#saveStatus[data-save-failed] {
+  color:var(--action);
+  font-weight:600
+}
+@media(max-width:1200px) {
+  body:not(.restore-failed) .topbar:has(#saveStatus[data-save-failed]) {
+    position:relative;
+    padding-bottom:12px
+  }
+  body:not(.restore-failed) #saveStatus[data-save-failed] {
+    display:flex;
+    position:absolute;
+    right:12px;
+    bottom:2px;
+    font-size:11px;
+    line-height:14px
+  }
+}
+
 /* Exact arbitrary rates remain available in the tooltip without widening playback. */
 #speed { width:76px; max-width:76px; min-width:0; text-overflow:ellipsis }

@@ -107,11 +107,16 @@ export function createShellPresentation({query: $, queryAll, document, modal,
         }, 5000);
     }
     function saveStatus(text, ok = true) {
+        const status = $('#saveStatus');
+        // Scheduling another edit is not evidence that storage recovered.
+        if (text?.messageKey === 'errors.saving' && status.getAttribute('data-save-failed')) return;
         const key = JSON.stringify(text) + ok;
         if (lastSaveStatus === key)
             return;
         lastSaveStatus = key;
-        $('#saveStatus').innerHTML = `<i style="background:${ok ? '#93a88d' : '#dd9c70'}"></i> <span id="saveStatusText">${esc(formatError(text))}</span>`;
+        if (ok) status.removeAttribute('data-save-failed');
+        else status.setAttribute('data-save-failed', 'true');
+        status.innerHTML = `<i style="background:${ok ? '#93a88d' : '#dd9c70'}"></i> <span id="saveStatusText">${esc(formatError(text))}</span>`;
         if (text?.messageKey) setText($('#saveStatusText'), text.messageKey, text.messageParams);
         else $('#saveStatusText').textContent = formatError(text);
     }

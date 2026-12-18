@@ -57,6 +57,26 @@ test('actual failed settings save keeps leave warning until a successful explici
   assert.equal(JSON.parse(f.writes.at(-1)[1]).name, 'Keep this after failure');
 });
 
+test('an autosave failure stays visible through queued edits and locale changes until retry succeeds', async () => {
+  const f = await appFixture(), status = f.element('#saveStatus'), label = f.element('#saveStatusText');
+  f.fail();
+  f.run("edit(() => state.name = 'First')");
+  await f.timers.findLast(timer => timer.delay === 500).callback();
+  assert.equal(status.getAttribute('data-save-failed'), 'true');
+  f.run("edit(() => state.name = 'Latest')");
+  assert.equal(label.getAttribute('data-i18n'), 'errors.checkStorage');
+  f.run("setLocale('en', {persist:false})");
+  assert.equal(label.textContent, 'Check browser storage');
+  assert.equal(f.writes.length, 0);
+  assert.equal(f.leaves().prevented, true);
+  f.fail(false);
+  await f.element('#saveButton').onclick();
+  assert.equal(status.getAttribute('data-save-failed'), null);
+  assert.equal(label.getAttribute('data-i18n'), 'errors.saved');
+  assert.equal(JSON.parse(f.writes.at(-1)[1]).name, 'Latest');
+  assert.equal(f.leaves().prevented, false);
+});
+
 test('actual Undo to confirmed state clears metadata warning and Redo restores it', async () => {
   const f = await appFixture();
   await f.run('saveProject()');

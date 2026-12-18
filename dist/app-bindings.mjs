@@ -1,6 +1,7 @@
 import { adjacentCut } from './timeline-view.mjs';
 import { cardSelectionTime } from './effects.mjs';
 import { clipSeekTime } from './clip-seek.mjs';
+import { metadataEditBlocked } from './metadata-edit-availability.mjs';
 import {t, message, setAttr} from './i18n.mjs';
 import { bindPreviewDrag, bindEditorKeyboard, bindTimelinePinch } from './editor-interactions.mjs';
 import { icon } from './ui-format.mjs';
@@ -169,15 +170,17 @@ export function bindUi(app) {
         setZoom: value => app.timelineView.setZoom(value),
         render: refreshTimelineZoom,
     });
-    $('#deleteButton').onclick = () => {
-        if (app.state.clips.length <= 1)
+    $('#deleteButton').onclick = event => {
+        if (app.state.clips.length <= 1 || !app.state.clips[app.selected] || metadataEditBlocked(app) ||
+            app.modal.open || event?.isComposing || event?.keyCode === 229)
             return;
         app.pause();
         app.edit(() => {
             app.state.clips.splice(app.selected, 1);
             app.selected = Math.min(app.selected, app.state.clips.length - 1);
         }, app.panel === 'settings');
-        app.seekTo(0);
+        const time = clipSeekTime(app.state.clips, app.selected);
+        if (time !== null) app.seekTo(time);
     };
     $('#removeClipRangeButton').onclick = event => { if (!event?.isComposing) app.openClipRange($('#removeClipRangeButton')); };
     $('#moveClipButton').onclick = event => { if (!event?.isComposing) app.openClipMove($('#moveClipButton')); };

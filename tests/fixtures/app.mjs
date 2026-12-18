@@ -1,6 +1,7 @@
 import { createPendingInputCheck } from '../../dist/pending-input.mjs';
 import { dialogEnterBlocked } from '../../dist/dialog-enter.mjs';
 import { clipSeekTime } from '../../dist/clip-seek.mjs';
+import { metadataEditBlocked } from '../../dist/metadata-edit-availability.mjs';
 import { buildTimelineEntries, locateTimelineEntry, timelineAtOutput, createOutputClock } from '../../dist/timeline-index.mjs';
 import {createToolFinder} from '../../dist/tool-finder.mjs';
 import { createCaptionSplitRangeDialog } from '../../dist/caption-split-range-dialog.mjs';
@@ -145,6 +146,7 @@ export async function createAppFixture({sessionMediaDependencies = {}, fontSet, 
   const storage = new Map();
   const context = vm.createContext({
     document: doc, window: { addEventListener() {} }, Image: class { complete = false; },
+    metadataEditBlocked,
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); } },
     requestAnimationFrame(callback) {
       pendingFrames.set(++rafCounter, callback);

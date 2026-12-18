@@ -109,6 +109,40 @@ for (const range of [false, true]) {
   });
 }
 
+test('deleting a clip previews its successor or the final survivor at the exact edited boundary', async () => {
+  for (const speed of [.25, 1, 4]) for (const removed of [0, 2, 3, 4]) {
+    const f = await setup(structuredClone(SHORT), speed);
+    f.activate(removed);
+    const before = f.evaluate('state');
+    f.element('#deleteButton').onclick();
+    const remaining = SHORT.filter((_, index) => index !== removed);
+    const selected = Math.min(removed, remaining.length - 1);
+    f.assertOccurrence(selected);
+    assert.equal(f.element('#sourceVideo').currentTime, remaining[selected].start);
+    assert.equal(f.evaluate('history.length'), 1);
+    assert.equal(f.evaluate('seekSaves'), 1);
+    assert.deepEqual(f.evaluate('state.clips'), remaining);
+    vm.runInContext('undo()', f.context);
+    assert.deepEqual(f.evaluate('state'), before);
+    vm.runInContext('undo(true)', f.context);
+    assert.deepEqual(f.evaluate('state.clips'), remaining);
+  }
+});
+
+test('a blocked or composing delete does not pause, seek, remove clips or consume history', async () => {
+  const f = await setup(structuredClone(SHORT));
+  f.activate(4);
+  vm.runInContext("pause=seekTo=()=>{throw Error('unexpected transport change')}", f.context);
+  for (const [setup, event] of [['', {isComposing:true}], ['', {keyCode:229}], ['modal.open=true'],
+    ['exporting=true'], ['loadingMedia=true'], ['transcribing=true'], ["persistence.restorePhase='restoring'"],
+    ["persistence.restorePhase='failed';persistence.recoveryValid=false"], ['editorReady=false']]) {
+    vm.runInContext("editorReady=true;modal.open=false;exporting=false;loadingMedia=false;transcribing=false;persistence.restorePhase='ready';" + setup, f.context);
+    const before = f.evaluate('({state,history,future,selected,current,seekSaves})');
+    f.element('#deleteButton').onclick(event);
+    assert.deepEqual(f.evaluate('({state,history,future,selected,current,seekSaves})'), before);
+  }
+});
+
 test('moving a clip handles a lookup threshold beyond its cumulative offset', async () => {
   const f = await setup([{start:1,end:2},{start:0,end:.1},{start:80000,end:80000.1}]);
   const before = f.evaluate('state');

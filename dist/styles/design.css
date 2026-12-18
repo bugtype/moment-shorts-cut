@@ -271,15 +271,6 @@
 .layer-selection[hidden],.safe-guide[hidden] {
   display:none
 }
-.sample-badge {
-  top:auto;
-  bottom:10px;
-  left:10px;
-  font-size:7px;
-  padding:3px 5px;
-  background:#ffffff25;
-  color:#deded5
-}
 .safe-guide {
   position:absolute;
   inset:0;

@@ -153,6 +153,8 @@ test('preview serves modules with correct MIME types and never serves repository
   // its bottom row instead of consuming a separate toolbar above the canvas.
   assert.doesNotMatch(pageHtml, /class="stage-toolbar"/);
   assert.match(pageHtml, /<div class="stage-bottom">[\s\S]*?id="ratioShortcut"[\s\S]*?id="safeButton"/);
+  assert.match(pageHtml, /<div class="stage-bottom">[^\n]*id="previewSize"[^\n]*id="sampleBadge"/);
+  assert.doesNotMatch(pageHtml.split('<div class="stage-bottom">')[0], /id="sampleBadge"/);
   // The timeline corner owns the zoom level so long projects stay readable.
   assert.match(pageHtml, /id="timelineZoom"[^>]*aria-label="타임라인 확대, 현재 1배"/);
   const module = await fetch(`${origin}/core/project.mjs`);

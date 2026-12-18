@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const scripts = [
   ['scripts/serve.mjs', /PORT must be an integer/],
+  ['qa/browser.mjs', /Usage: node qa\/browser\.mjs --chrome/],
   ['qa/export-calibration.mjs', /Usage: node qa\/export-calibration\.mjs/],
   ['qa/export-matrix.mjs', /Usage: node qa\/export-matrix\.mjs/],
 ];

@@ -71,6 +71,28 @@ ffmpeg -v error -i output.mp4 -map 0:v:0 -c:v rawvideo -fps_mode passthrough -en
 ffmpeg -v error -i output.mp4 -map 0:a:0 -f null -
 ```
 
+<a id="chrome-layout"></a>
+
+## 선택 Chrome 화면 검사
+
+Chrome과 `playwright-core`를 사용할 수 있는 환경에서 아래 명령을 실행합니다.
+기본 실행과 `npm test`에는 두 도구가 필요하지 않습니다. 별도 위치의 기존 설치를 쓸 때는
+`NODE_PATH`에 `playwright-core`를 포함하는 `node_modules` 디렉터리를 지정합니다.
+
+```sh
+node qa/browser.mjs --chrome
+```
+
+검사 도구가 임시 포트로 로컬 편집기를 열고 별도 Chrome 프로필에서 샘플 프로젝트를 사용합니다.
+미디어 재생, 마이크, 녹화와 페이지의 외부 요청을 차단합니다. 외부 웹폰트와 실제 오디오·영상 출력은 검사하지 않습니다.
+
+- 한 탭에서 화면 크기를 11회 바꿔 세 언어와 4개 비율의 미리보기, 도구 위치와 화면 회전 후 타임라인을 확인합니다.
+- 트랙을 끝까지 내린 뒤 오디오 트랙 접근, 라벨과 재생 위치선의 정렬을 검사합니다.
+- 미디어 목록을 내리고 템플릿을 열어 스크롤이 초기화되는지 확인합니다. 가로 모드에서는 썸네일 높이와 패널 겹침도 검사합니다.
+- 키보드로 설정을 열어 초점이 패널 안으로 들어가는지, 뒤쪽 버튼으로 이동하면 버튼이 드러나는지 확인합니다.
+
+화면 검사가 실패하면 언어와 창 크기, 검사 항목을 출력하고 종료 코드 1을 반환합니다.
+
 ## 자동 검증과 미검증 범위
 
 `npm test`: 문법 검사, 모의 DOM 편집기 회귀 검사와 Node 테스트를 실행합니다. CLI 프로세스·파일 입출력·로컬 HTTP 서버는 실제 실행합니다. CI의 운영체제·Node 버전별 결과는 [Actions](https://github.com/bugtype/moment-shorts-cut/actions/workflows/ci.yml)에서 확인할 수 있습니다.

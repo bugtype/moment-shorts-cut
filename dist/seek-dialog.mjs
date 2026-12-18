@@ -1,4 +1,5 @@
 import { dialogEnterBlocked } from './dialog-enter.mjs';
+import { timelineAtOutput } from './timeline-index.mjs';
 import { decimalTime } from './ui-format.mjs';
 export { decimalTime } from './ui-format.mjs';
 import {text, message} from './i18n.mjs';
@@ -21,11 +22,13 @@ export function createSeekDialog({getProject, getCurrent, getDuration, getMedia,
         if (blocked()) { toast(message("shell.seekBusy")); return; }
         const owner = ++generation;
         let project = getProject(), contents = JSON.stringify(project), media = getMedia();
-        const duration = getDuration() / project.speed;
+        const total = getDuration(), duration = total / project.speed;
+        const position = Math.max(0, Math.min(total, getCurrent()));
+        const initial = position / project.speed;
         openModal(message("shell.seekTitle"), `<label class="panel-label" for="outputSeekTime">${text("shell.seekLabel")}</label><input class="panel-input" id="outputSeekTime" type="text" inputmode="decimal" placeholder="12.5 · 01:23.5 · 01:02:03.5" autocomplete="off">`, `<div class="modal-foot"><button class="button" id="cancelOutputSeek">${text("shell.cancel")}</button><button class="button primary" id="confirmOutputSeek">${text("shell.move")}</button></div>`);
         const input = $('#outputSeekTime'), confirm = $('#confirmOutputSeek'), cancel = $('#cancelOutputSeek');
         const owns = () => generation === owner && modal.open && $('#confirmOutputSeek') === confirm;
-        input.value = decimalTime(Math.max(0, Math.min(duration, getCurrent() / project.speed)));
+        input.value = decimalTime(initial);
         const invalidate = () => {
             if (generation === owner) generation++;
             // Mounted controls must not retain a retired project or media files.
@@ -46,7 +49,7 @@ export function createSeekDialog({getProject, getCurrent, getDuration, getMedia,
             try {
                 const time = parseOutputTime(input.value);
                 if (time > duration) throw Object.assign(new Error(), message("shell.seekRange"));
-                const timelineTime = time * project.speed;
+                const timelineTime = time === initial ? position : timelineAtOutput(project, time);
                 close();
                 pause();
                 seek(timelineTime);

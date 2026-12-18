@@ -54,6 +54,39 @@ test('actual navigation reuses source seek and synchronized audio without starti
  const f=await createAppFixture();vm.runInContext("bind();state.kind='video';state.speed=2;state.clips=[{start:2,end:4},{start:8,end:12}];state.audioOffset=1;video.duration=12;audio.duration=20;globalThis.testAudioFile={};Object.defineProperty(sources,'audioFile',{get:()=>testAudioFile});",f.context);
  f.element('#timeDisplay').onclick();f.element('#outputSeekTime').value='1.5';f.element('#confirmOutputSeek').onclick();assert.equal(f.evaluate('video.currentTime'),9);assert.equal(f.evaluate('audio.currentTime'),2);assert.equal(f.evaluate('playing'),false);
 });
+
+test('listed output cuts and endpoints retain their exact timeline positions at fractional speeds',async()=>{
+ const f=await createAppFixture();
+ vm.runInContext("bind();state.kind='video';state.speed=.3;state.clips=[{start:0,end:.114},{start:8,end:9}];timelineCache=null;video.duration=12",f.context);
+ const list=await f.context.window.moment.execute('timeline.list');
+ assert.equal(list.ok,true);
+ const cut=list.data.clips[1];
+ assert.equal(cut.outputStart,.38);
+ assert.ok(cut.outputStart * .3 < cut.timelineStart,'multiplication alone lands on the previous clip');
+ const seek=value=>{
+  f.element('#timeDisplay').onclick();
+  f.element('#outputSeekTime').value=value;
+  f.element('#confirmOutputSeek').onclick();
+ };
+ seek('00:00.38');
+ assert.equal(f.evaluate('current'),cut.timelineStart);
+ assert.equal(f.evaluate('video.currentTime'),8);
+ seek('0.37999999999999995');
+ assert.ok(f.evaluate('current')<cut.timelineStart);
+ assert.ok(f.evaluate('video.currentTime')<.114);
+ vm.runInContext("state.clips=[{start:0,end:.114}];timelineCache=null;current=0",f.context);
+ seek('0.38');
+ assert.equal(f.evaluate('current'),.114);
+});
+
+test('confirming an unchanged output time keeps an interior playhead exact',async()=>{
+ const f=await createAppFixture();
+ vm.runInContext("bind();state.speed=.3;current=.114",f.context);
+ f.element('#timeDisplay').onclick();
+ assert.equal(f.element('#outputSeekTime').value,'0.38');
+ f.element('#confirmOutputSeek').onclick();
+ assert.equal(f.evaluate('current'),.114);
+});
 test('seek button exposes action and current/total output clock after each display update',async()=>{
  const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
  assert.match(html,/<button type="button" id="timeDisplay"[^>]*aria-label="출력 시간으로 이동, 00:00 \/ 00:12"/);

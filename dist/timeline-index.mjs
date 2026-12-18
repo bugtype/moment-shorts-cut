@@ -4,6 +4,19 @@ const addClip = (offset, clip) => offset + (clip.end - clip.start);
 export const timelineDuration = project => project.clips.reduce(addClip, 0);
 export const outputDuration = project => timelineDuration(project) / project.speed;
 
+// Inverting an output clock by multiplication can move an exact cut into the
+// preceding clip. Only match the actual clock exposed by timeline.list.
+export function timelineAtOutput(project, seconds) {
+    let offset = 0;
+    for (const clip of project.clips) {
+        offset = addClip(offset, clip);
+        const cut = offset / project.speed;
+        if (seconds === cut) return offset;
+        if (seconds < cut) break;
+    }
+    return seconds * project.speed;
+}
+
 // Index entries retain authored clip references and pre-speed offsets.
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 

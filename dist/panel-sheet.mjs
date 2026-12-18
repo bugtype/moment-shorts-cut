@@ -57,25 +57,37 @@ export function createPanelSheet(app, { query: $, queryAll: $$ }) {
         });
     }
 
-    function setSheetOpen(open) {
+    // A landscape tool can sit beside the preview while covering the player.
+    // Keep visible controls accessible without closing the sheet unnecessarily.
+    function covers(control) {
+        const sheet = $('#libraryPanel').getBoundingClientRect();
+        const rect = control.getBoundingClientRect();
+        return rect.left < sheet.right && rect.right > sheet.left &&
+            rect.top < sheet.bottom && rect.bottom > sheet.top;
+    }
+
+    function setSheetOpen(open, {focus = false} = {}) {
         sheetOpen = !!open && isCompact();
         // Explicit open/close wins even if the breakpoint changed before sync.
         syncSheet({ preserveFocus: false });
+        if (!sheetOpen) return;
+        const active = app.document.activeElement;
+        if (focus || (active?.closest?.('.editor-area') && covers(active)))
+            $('#panelClose')?.focus({preventScroll:true});
     }
 
-    function closePanelSheet() {
-        if (!isCompact() || !sheetOpen)
+    function closePanelSheet({ifCovering} = {}) {
+        if (!sheetOpen || !isCompact() || (ifCovering && !covers(ifCovering)))
             return;
         setSheetOpen(false);
-        $$('[data-panel]').find(button => button.dataset.panel === app.panel)?.focus();
+        if (!ifCovering)
+            $$('[data-panel]').find(button => button.dataset.panel === app.panel)?.focus();
     }
 
     function togglePanelSheet() {
         if (!isCompact())
             return;
-        setSheetOpen(!sheetOpen);
-        if (sheetOpen)
-            $('#panelClose')?.focus();
+        setSheetOpen(!sheetOpen, {focus:true});
     }
 
     return { syncSheet, setSheetOpen, closePanelSheet, togglePanelSheet };

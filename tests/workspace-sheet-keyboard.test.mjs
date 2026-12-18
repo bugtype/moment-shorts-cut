@@ -43,6 +43,38 @@ test('switching tools starts at the new heading while reopening the current tool
   }
 });
 
+test('keyboard tool activation enters the compact sheet without stealing focus on desktop or pointer selection', async () => {
+  for (const compact of [true, false]) for (const detail of [0, 1]) {
+    const f = await fixture(compact);
+    vm.runInContext('switchPanel("settings")', f.context);
+    f.rail.focus();
+    f.rail.onclick({detail});
+    assert.equal(f.doc.activeElement, compact && !detail ? f.element('#panelClose') : f.rail);
+    assert.equal(f.element('#libraryPanel').hidden, false);
+  }
+});
+
+test('leaving a sheet for a covered editor control reveals the target and keeps its focus', async () => {
+  const f = await fixture(), library = f.element('#libraryPanel');
+  const before = f.evaluate('({state,current,history,future})');
+  library.getBoundingClientRect = () => ({left:300, top:66, right:640, bottom:262});
+  const focus = (selector, left, top) => {
+    const target = f.element(selector);
+    target.getBoundingClientRect = () => ({left, top, right:left+38, bottom:top+38});
+    target.focus();
+    for (const handler of f.elementEvents.get('.editor-area')?.get('focusin') || []) handler({target});
+    assert.equal(f.doc.activeElement, target);
+  };
+  focus('#safeButton', 262, 212);
+  assert.equal(library.hidden, false, 'visible controls alongside the sheet leave it open');
+  focus('#timeDisplay', 390, 270);
+  assert.equal(library.hidden, false, 'a different row also remains available');
+  focus('#startButton', 290, 112);
+  assert.equal(library.hidden, true, 'even a partial overlap must not conceal focus');
+  assert.equal(f.rail.getAttribute('aria-expanded'), 'false');
+  assert.deepEqual(f.evaluate('({state,current,history,future})'), before);
+});
+
 test('dialog Escape does not also dismiss its underlying compact workspace sheet', async () => {
   for (const locale of ['ko', 'en', 'zh-CN']) {
     const f = await fixture(); initLocale({languages: [locale], document: f.doc, storage: null});

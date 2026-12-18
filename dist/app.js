@@ -301,7 +301,7 @@ const app = {
     ensureAudio: () => ensureAudio(), seekVideo: time => seekVideo(time),
     loadVideo: file => loadVideo(file), loadAudio: (file, recording) => loadAudio(file, recording),
     toggleRecording: () => toggleRecording(), switchPanel: (next, options) => switchPanel(next, options),
-    closePanelSheet: () => workspacePanels.closePanelSheet(),
+    closePanelSheet: options => workspacePanels.closePanelSheet(options),
     togglePanelSheet: () => workspacePanels.togglePanelSheet(),
     syncPanelSheet: () => workspacePanels.syncPanelSheet(),
     navigateCaption: event => navigateCaption(event), focusCaption: index => focusCaption(index),

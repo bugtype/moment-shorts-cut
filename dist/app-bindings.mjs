@@ -13,12 +13,13 @@ export function bindUi(app) {
     const { query: $, queryAll: $$ } = app;
     app.icons();
     $('#uiLocale').onchange = event => app.setUiLocale(event.target.value);
-    $$('[data-panel]').forEach(button => button.onclick = () => {
+    $$('[data-panel]').forEach(button => button.onclick = event => {
         if (button.dataset.panel === app.panel)
             app.togglePanelSheet();
         else
-            app.switchPanel(button.dataset.panel);
+            app.switchPanel(button.dataset.panel, {focusSheet: event?.detail === 0});
     });
+    $('.editor-area').addEventListener('focusin', event => app.closePanelSheet({ifCovering: event.target}));
     $('#panelClose')?.addEventListener('click', () => app.closePanelSheet());
     app.document.addEventListener('keydown', event => {
         // Modal dialogs and composition own Escape before the underlying sheet.

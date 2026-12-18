@@ -90,6 +90,7 @@
     background:#fff;
     box-shadow:0 -14px 34px #2b3d241a;
     overflow-y:auto;
+    scroll-padding-block:48px 8px;
     overscroll-behavior:contain
   }
   .library-panel[hidden] {
@@ -100,6 +101,7 @@
   }
   .panel-sheet-head {
     display:flex;
+    flex-shrink:0;
     align-items:center;
     justify-content:flex-end;
     position:sticky;

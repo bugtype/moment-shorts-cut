@@ -364,7 +364,7 @@ export function createWorkspacePanels(app) {
         app.updateLayerGuide();
     }
 
-    function switchPanel(next, { openSheet = true } = {}) {
+    function switchPanel(next, { openSheet = true, focusSheet = false } = {}) {
         if (app.audioRecording.current && next !== 'audio') {
             app.toast(message('panels.finishRecording'));
             return;
@@ -385,7 +385,7 @@ export function createWorkspacePanels(app) {
         }
         else renderPanel();
         if (openSheet)
-            setSheetOpen(true);
+            setSheetOpen(true, {focus: focusSheet});
         else
             syncSheet();
         // All tools share one scroll container. Reset it after the sheet is

@@ -54,7 +54,12 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
             let saving;
             do {
                 saving = persistence.pendingSave;
-                await saving;
+                try {
+                    await saving;
+                } catch (error) {
+                    // The queue can recover from a failed write with a newer selection.
+                    if (saving === persistence.pendingSave) throw error;
+                }
                 if (recoveryBlocked(show))
                     return;
             } while (saving !== persistence.pendingSave);
@@ -90,7 +95,7 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         saving.then(() => {
             if (persistence.pendingSave === saving) pendingMediaWrite = false;
         }, () => {
-            if (!recoveryBlocked(false))
+            if (persistence.pendingSave === saving && !recoveryBlocked(false))
                 saveStatus(msg('errors.mediaSave'), false);
         });
     }

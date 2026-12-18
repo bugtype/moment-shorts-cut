@@ -158,6 +158,26 @@ async function persistenceFixture(raw = null, files = {}) {
     project:() => project, dirty:() => persistence.hasUnsavedChanges?.() ?? false};
 }
 
+test('a superseded media failure cannot cancel a save waiting for the latest replacement', async () => {
+  const f = await persistenceFixture();
+  f.storage.failures.push(new Error('Old write failed'));
+  f.sources.audioFile = {name:'first.wav'};
+  f.project().audioName = 'first.wav';
+  const saving = f.persistence.saveProject(true);
+  f.sources.audioFile = {name:'latest.wav'};
+  f.project().audioName = 'latest.wav';
+  f.persistence.persistMedia();
+  await saving;
+  await f.persistence.pendingSave;
+  assert.deepEqual(f.storage.events, ['error','abort','complete']);
+  assert.equal(f.storage.records.get('audio').name, 'latest.wav');
+  assert.equal(f.writes.length, 1);
+  assert.equal(JSON.parse(f.writes[0][1]).audioName, 'latest.wav');
+  assert.equal(f.dirty(), false);
+  assert.deepEqual(f.statuses.map(([message]) => message.messageKey), ['errors.saveInBrowser','errors.saved']);
+  assert.deepEqual(f.notices.map(message => message.messageKey), ['errors.savedNotice']);
+});
+
 test('normalized restored state, not raw pre-migration JSON, is the clean baseline', async () => {
   const original = createDemoProject(); delete original.schemaVersion;
   const raw = JSON.stringify(original, null, 2), f = await persistenceFixture(raw);

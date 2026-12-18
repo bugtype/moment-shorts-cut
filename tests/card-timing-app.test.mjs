@@ -14,6 +14,22 @@ async function fixture(setup=''){
     return f;
 }
 
+test('timeline card selection and range preview use the exact cut at a fractional speed', async () => {
+    const f = await fixture(`bind();state.kind='video';state.speed=.3;video.duration=12;
+        state.clips=[{start:0,end:.114},{start:8,end:12}];timelineCache=null;
+        state.overlays[0].start=.18;effectTab='cards';play=()=>{};`);
+    const before = f.snapshot();
+    f.element('#titleTrack').onclick({target:{closest:()=>({dataset:{trackCard:'moving'}})}});
+    assert.equal(f.evaluate('current'), .114, 'the 0.2s selection inset lands at output 0.38');
+    assert.equal(f.evaluate('video.currentTime'), 8);
+    vm.runInContext("state.overlays[0].start=.38;current=0;renderPanel()",f.context);
+    f.element('#panelContent #effectControls #previewSceneCard').onclick();
+    assert.equal(f.evaluate('current'), .114);
+    assert.equal(f.evaluate('video.currentTime'), 8);
+    assert.deepEqual(f.snapshot().history,before.history);
+    assert.equal(f.snapshot().saves,0);
+});
+
 test('selecting a short card seeks inside its interval without changing authored settings or history',async()=>{
     for(const [start,end,speed,expected] of [
         [5,5.0005,1,5.00025], [.007,.0075,1.7,.00725], [0,.0005,.25,.00025],

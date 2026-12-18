@@ -170,6 +170,14 @@ test('equivalent in-range audio start values preserve captions, Redo and persist
     }
 });
 
+test('a new output audio start at a listed cut stores the exact timeline offset', async () => {
+    const f = await fixture(.3);
+    vm.runInContext('state.clips=[{start:0,end:.114},{start:8,end:12}];timelineCache=null;renderPanel()', f.context);
+    f.change('0.38');
+    assert.equal(f.snapshot().state.audioOffset, .114);
+    assert.equal(f.snapshot().history.length, 1);
+});
+
 test('audio start compares exact displayed output time before multiplying by speed', async () => {
     const f = await fixture(.3);
     vm.runInContext("state.audioOffset=.7;state.captions[0]={start:0,end:.0001,text:'Precise cue',basis:'timeline'};renderPanel();validateProject(state)", f.context);

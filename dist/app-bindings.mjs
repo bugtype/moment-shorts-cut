@@ -1,4 +1,5 @@
 import { adjacentCut } from './timeline-view.mjs';
+import { cardSelectionTime } from './effects.mjs';
 import { clipSeekTime } from './clip-seek.mjs';
 import {t, message, setAttr} from './i18n.mjs';
 import { bindPreviewDrag, bindEditorKeyboard, bindTimelinePinch } from './editor-interactions.mjs';
@@ -204,10 +205,7 @@ export function bindUi(app) {
             app.effectTab = 'cards';
             const card = app.state.overlays.find(item => item.id === id);
             app.pause();
-            if (card) {
-                const time = Math.min(card.end - .001, card.start + .2);
-                app.seekTo((time > card.start ? time : card.start + (card.end - card.start) / 2) * app.state.speed);
-            }
+            if (card) app.seekTo(cardSelectionTime(app.state, card));
             app.switchPanel('effects');
         }
         else {

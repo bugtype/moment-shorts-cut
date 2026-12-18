@@ -1,7 +1,8 @@
 import { projectGraphicsText } from './core/graphics-text.mjs';
 import { LocalizedError } from './core/validation.mjs';
 import { message as msg, formatError } from './i18n.mjs';
-import { createProjectDocument, projectSubtitles, assertProjectFileSize, timelineDuration, outputDuration } from './core/project.mjs';
+import { createProjectDocument, projectSubtitles, assertProjectFileSize } from './core/project.mjs';
+import { createOutputClock } from './timeline-index.mjs';
 import { CommandError } from './core/validation.mjs';
 import { parseSubtitlesWithReport, MAX_SUBTITLE_BYTES } from './captions.mjs';
 
@@ -119,8 +120,8 @@ export function createTextFileWorkflow({
             const project = getProject(), clock = options.clock || 'source', mode = options.mode ?? 'replace';
             if (!['replace','append'].includes(mode)) throw new LocalizedError(msg('panels.subtitleImportModeInvalid'));
             if (!['source','output'].includes(clock)) throw new LocalizedError(msg('panels.subtitleClockInvalid'));
-            const duration = clock === 'output' ? outputDuration(project) : project.duration;
-            const speed = project.speed, total = timelineDuration(project);
+            const outputClock = clock === 'output' ? createOutputClock(project) : null;
+            const duration = outputClock?.duration ?? project.duration;
             const beforeCommit = () => {
                 request();
                 if (!current()) throw new CommandError('CONFLICT', msg('errors.importConflict'));
@@ -132,10 +133,9 @@ export function createTextFileWorkflow({
             beforeCommit();
             const parsed = parseSubtitlesWithReport(text, duration);
             let captions = parsed.captions;
-            if (clock === 'output') captions = captions.map(caption => ({...caption,
-                start:caption.start * speed,
-                // A parser-clamped end represents the exact captured timeline end.
-                end:caption.end === duration ? total : caption.end * speed,
+            if (outputClock) captions = captions.map(caption => ({...caption,
+                start:outputClock.toTimeline(caption.start),
+                end:outputClock.toTimeline(caption.end),
                 basis:'timeline',
             }));
             let inFlight = false, consumed = false;

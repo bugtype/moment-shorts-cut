@@ -1,4 +1,4 @@
-import { outputDuration } from './timeline-index.mjs';
+import { outputDuration, timelineAtOutput } from './timeline-index.mjs';
 export { splitCaptionAtOffset, splitCaptionText } from './caption-splitting.mjs';
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 export function defaultEnhancements() {
@@ -33,6 +33,11 @@ export function newCard(total, time = 0) {
     color: '#ffffff', background: '#16201f', accent: '#b5ff00', animation: 'slide' };
 }
 // Timed copy uses the headline lane. Opaque cards are an explicit opt-in.
+export function cardSelectionTime(project, card) {
+  const time = Math.min(card.end - .001, card.start + .2);
+  // The 1ms end inset can precede a valid shorter card.
+  return timelineAtOutput(project, time > card.start ? time : card.start + (card.end - card.start) / 2);
+}
 export function activeSceneLayers(project, time) {
   const active=(project.overlays||[]).filter(card=>card.enabled!==false&&cardAtTime(card,time));
   const headline=active.filter(card=>(card.role||'headline')==='headline').at(-1);

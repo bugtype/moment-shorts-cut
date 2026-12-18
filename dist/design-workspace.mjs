@@ -4,7 +4,8 @@ import { createCardTimingDialog } from './card-timing-dialog.mjs';
 import { setText, setAttr, message } from './i18n.mjs';
 import { mountDesignPanel } from './design-panel.mjs';
 import { mountEffectsPanel } from './effects-panel.mjs';
-import { activeSceneLayers, defaultEnhancements, newCard, sceneBounds } from './effects.mjs';
+import { activeSceneLayers, cardSelectionTime, defaultEnhancements, newCard, sceneBounds } from './effects.mjs';
+import { timelineAtOutput } from './timeline-index.mjs';
 
 // Design and effect panels own their controls; this workspace supplies the project
 // context, selection guides and the shared preview/undo callbacks.
@@ -170,11 +171,7 @@ export function createDesignWorkspace(app) {
                 app.selectedCard = id;
                 const card = app.state.overlays.find(item => item.id === id);
                 app.pause();
-                if (card) {
-                    const time = Math.min(card.end - .001, card.start + .2);
-                    // The 1ms end inset can precede a valid shorter card.
-                    app.seekTo((time > card.start ? time : card.start + (card.end - card.start) / 2) * app.state.speed);
-                }
+                if (card) app.seekTo(cardSelectionTime(app.state, card));
                 app.renderPanel();
             },
             canMoveCard: id => app.panel === 'effects' && app.effectTab === 'cards' && app.state === project &&
@@ -219,7 +216,7 @@ export function createDesignWorkspace(app) {
             play(start) {
                 const card = app.state.overlays.find(item => item.id === app.selectedCard) || app.state.overlays[0];
                 app.pause();
-                app.seekTo(start * app.state.speed);
+                app.seekTo(timelineAtOutput(app.state, start));
                 app.cardPlaybackEnd = card?.end ?? null;
                 app.play();
             }

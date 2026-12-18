@@ -29,6 +29,19 @@ function fixture() {
   return f;
 }
 
+test('adjacent output subtitles share the exact cut when inverse speed multiplication rounds down', async () => {
+  const f = fixture();
+  f.project.speed = .3;
+  f.project.clips = [{start:0,end:.114},{start:8,end:9}];
+  const source = file('00:00:00,000 --> 00:00:00,380\nBefore\n\n00:00:00,380 --> 00:00:01,000\nAfter');
+  const result = await f.workflow.importSrt(source, {...f.options,clock:'output'});
+  assert.equal((await result.commit()).ok, true);
+  assert.deepEqual(f.project.captions, [
+    {start:0,end:.114,text:'Before',basis:'timeline'},
+    {start:.114,end:.3,text:'After',basis:'timeline'},
+  ]);
+});
+
 test('review reads once and exposes only counts; one later commit uses captured output clock', async () => {
   const f = fixture();
   f.project.speed = 2;

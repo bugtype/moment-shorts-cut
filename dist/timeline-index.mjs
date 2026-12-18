@@ -6,15 +6,19 @@ export const outputDuration = project => timelineDuration(project) / project.spe
 
 // Inverting an output clock by multiplication can move an exact cut into the
 // preceding clip. Only match the actual clock exposed by timeline.list.
-export function timelineAtOutput(project, seconds) {
+export function createOutputClock({ clips, speed }) {
+    const cuts = new Map();
     let offset = 0;
-    for (const clip of project.clips) {
+    for (const clip of clips) {
         offset = addClip(offset, clip);
-        const cut = offset / project.speed;
-        if (seconds === cut) return offset;
-        if (seconds < cut) break;
+        cuts.set(offset / speed, offset);
     }
-    return seconds * project.speed;
+    // Imports can convert thousands of cues using one snapshot of the cuts.
+    return { duration: offset / speed, toTimeline: seconds => cuts.get(seconds) ?? seconds * speed };
+}
+
+export function timelineAtOutput(project, seconds) {
+    return createOutputClock(project).toTimeline(seconds);
 }
 
 // Index entries retain authored clip references and pre-speed offsets.

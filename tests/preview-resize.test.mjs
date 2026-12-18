@@ -39,8 +39,25 @@ function resizeFixture(ratio, initial, {exporting = false, fault = ''} = {}) {
     }},
     syncPanelSheet() { trace.push(['sheet']); if (fault === 'sheet') throw error; },
   };
-  return {resize: createPlayback(app).resizePreview, canvas, ctx, writes, trace, error, wrap, exportCanvas};
+  return {resize: createPlayback(app).resizePreview, canvas, ctx, writes, trace, error, wrap, stage, exportCanvas};
 }
+
+test('a narrow landscape stage fits the full canvas without changing its bitmap or pointer aspect ratio', () => {
+  for (const [ratio, bitmap] of Object.entries(dimensions)) {
+    const f = resizeFixture(ratio, bitmap);
+    for (const [width, height] of [[160, 196], [568, 95], [844, 266], [0, 0], [1000, 800]]) {
+      Object.assign(f.stage, {clientWidth: width, clientHeight: height});
+      f.resize();
+      const cssHeight = parseFloat(f.wrap.style.height);
+      assert.ok(cssHeight > 0 && cssHeight <= 570);
+      if (width && height) {
+        assert.ok(cssHeight <= height - 53, 'the preview must clear the bottom controls');
+        assert.ok(cssHeight * bitmap[0] / bitmap[1] <= width - 50 + 1e-6, 'the wrapper must not squash a widescreen canvas');
+      }
+      assert.deepEqual([f.canvas.width, f.canvas.height], bitmap);
+    }
+  }
+});
 
 test('preview resizing skips only redundant width resets while preserving every ratio and export paint', () => {
   for (const [from, initial] of Object.entries(dimensions)) for (const [ratio, next] of Object.entries(dimensions)) {

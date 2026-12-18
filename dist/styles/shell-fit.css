@@ -1,5 +1,4 @@
-/* The editing shell owns the viewport. The preview yields height before the
-   timeline is pushed out of the workspace or the page starts scrolling. */
+/* The editing shell owns the viewport. */
 @media(min-width:701px) {
   .workspace,.stage {
     min-height:0
@@ -11,6 +10,35 @@
 @media(min-width:701px) {
   .workspace {
     grid-template-rows:minmax(0,1fr)
+  }
+}
+
+/* Keep the player and tool row visible on short desktop windows. Let the
+   tracks scroll together with their labels, without shrinking individual rows. */
+@media (min-width:701px) and (min-height:561px) and (max-height:680px) {
+  .stage {
+    min-height:174px
+  }
+  .timeline:not(.collapsed) {
+    display:flex;
+    flex-direction:column;
+    flex-shrink:1
+  }
+  .timeline-tools {
+    flex-shrink:0
+  }
+  .timeline-body {
+    align-items:flex-start;
+    overflow-y:auto;
+    overscroll-behavior:contain
+  }
+  .rail {
+    gap:3px;
+    padding-block:7px;
+    overflow-y:auto
+  }
+  .rail-button {
+    min-height:50px
   }
 }
 

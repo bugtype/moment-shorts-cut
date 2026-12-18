@@ -412,7 +412,10 @@ export function createPlayback(app, {
         const wrap = app.query('#canvasWrap'), stage = app.query('#stage');
         wrap.style.aspectRatio = `${w}/${h}`;
         const maxH = stage.clientHeight - 53, maxW = stage.clientWidth - 50;
-        wrap.style.height = `${Math.max(100, Math.min(maxH, maxW * h / w, 570))}px`;
+        // Forcing a minimum height on a narrow stage adds letterboxing inside
+        // the canvas and shifts pointer coordinates for text edits.
+        const fitted = Math.min(maxH, maxW * h / w, 570);
+        wrap.style.height = `${fitted > 0 ? fitted : 100}px`;
         wrap.style.width = 'auto';
         draw();
         // A ratio change moves the preview edge the open sheet sits below.

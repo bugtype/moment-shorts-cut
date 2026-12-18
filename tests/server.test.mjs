@@ -249,7 +249,12 @@ test('preview serves modules with correct MIME types and never serves repository
   assert.match(previewCss, /\.editor-area\s*\{[^}]*container:editor \/ inline-size/);
   assert.match(compactShell, /@media \(max-width:540px\) \{\s*\.editor-area \{\s*--player-h:98px/);
   assert.match(compactShell, /@container editor \(max-width:540px\) \{\s*\.player-bar \{\s*flex-wrap:wrap/);
-  assert.match(compactShell, /@media \(max-width:380px\) \{[^@]*\.timeline-tools \.text-button \{[^}]*white-space:nowrap/);
+  // On short phones the controls share their own width query beside the
+  // preview. Even a 568px viewport can have just 320px for the buttons.
+  assert.match(pageHtml, /<div class="transport-panel">\s*<div class="player-bar">[\s\S]*?<section class="timeline" id="timeline">[\s\S]*?<\/section>\s*<\/div>/);
+  assert.match(compactShell, /\.editor-area:has\(\.timeline\.collapsed\) \{\s*display:grid;[^}]*grid-template-columns:/);
+  assert.match(compactShell, /\.editor-area:has\(\.timeline\.collapsed\) \.transport-panel \{[^}]*container:editor \/ inline-size/);
+  assert.match(compactShell, /@container editor \(max-width:380px\) \{[^@]*\.timeline-tools \.text-button \{[^}]*white-space:nowrap/);
   assert.match(compactShell, /\.player-bar \.cut-seek-group \{\s*order:10;\s*flex:1 0 100%/);
   // Short portrait phones cap the stage so the player stays above the fixed rail.
   assert.match(compactShell, /--player-h:98px/);
@@ -259,6 +264,11 @@ test('preview serves modules with correct MIME types and never serves repository
   assert.match(compactShell, /\.stage-bottom \{\s*bottom:6px\s*\}/);
   assert.match(compactShell, /\.stage-ratio,\.stage-bottom \.text-button \{\s*min-height:32px;\s*padding-top:0;\s*padding-bottom:0\s*\}/);
   assert.match(compactShell, /\.project-title input \{\s*padding:7px 0\s*\}/);
+  const shellFit = await (await fetch(`${origin}/styles/shell-fit.css`)).text();
+  const shortDesktop = shellFit.slice(shellFit.indexOf('@media (min-width:701px) and (min-height:561px)'));
+  assert.match(shortDesktop, /\.stage \{\s*min-height:174px/);
+  assert.match(shortDesktop, /\.timeline:not\(\.collapsed\) \{[^}]*flex-shrink:1/);
+  assert.match(shortDesktop, /\.timeline-body \{\s*align-items:flex-start;\s*overflow-y:auto/);
   for (const pathname of ['/package.json', '/.git/config', '/%2e%2e/package.json', '/..%2fpackage.json', '/missing.js']) {
     assert.equal((await fetch(origin + pathname)).status, 404, pathname);
   }

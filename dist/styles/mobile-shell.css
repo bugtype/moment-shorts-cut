@@ -3,6 +3,9 @@
 .panel-sheet-head {
   display:none
 }
+.transport-panel {
+  display:contents
+}
 
 @media (max-width:700px), (max-height:560px) and (orientation:landscape) {
   body {
@@ -70,7 +73,7 @@
     border-radius:0 0 2px 2px;
     background:var(--accent)
   }
-  .rail-spacer,.rail-bottom,#resetButton {
+  .rail-spacer,.rail-bottom,#resetButton,.inspector {
     display:none
   }
   .library-panel {
@@ -180,7 +183,7 @@
   .stage {
     flex:0 0 auto;
     height:calc(100dvh - 66px - 58px - var(--player-h,56px) - 45px - env(safe-area-inset-bottom));
-    min-height:0
+    min-height:153px
   }
   /* Expanding on a landscape phone becomes a timeline focus mode: the canvas has
      no room left, so the player and all tracks share the height above the rail. */
@@ -251,11 +254,53 @@
 
 /* At 320px the English controls otherwise push Move right beyond the track.
    Keep both text labels intact and the six icon buttons at their touch size. */
-@media (max-width:380px) {
+@container editor (max-width:380px) {
   .timeline-tools { padding:0 4px }
   .timeline-tools .tool-group { gap:1px }
   .timeline-tools .text-button { padding:0 4px; white-space:nowrap }
   .timeline-tools .thin-divider,.timeline-tools .text-button .icon { display:none }
+}
+
+/* A 320px-high landscape viewport has only 196px between the header and
+   rail. Use the full height for the preview and size the controls against
+   their own column. Expanding the timeline still gives it the full width. */
+@media (min-width:480px) and (max-height:440px) and (orientation:landscape) {
+  .editor-area:has(.timeline.collapsed) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) clamp(320px,52%,600px);
+    height:calc(100dvh - 66px - 58px - env(safe-area-inset-bottom));
+    min-height:153px
+  }
+  .editor-area:has(.timeline.collapsed) .stage {
+    height:100%;
+    min-width:0;
+    padding-top:14px
+  }
+  .editor-area:has(.timeline.collapsed) .transport-panel {
+    container:editor / inline-size;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    background:#fff;
+    border-left:1px solid var(--line)
+  }
+  .stage-bottom {
+    left:10px;
+    right:10px
+  }
+  .move-hint {
+    display:none
+  }
+  @container editor (max-width:600px) {
+    .stage-bottom {
+      left:3px;
+      right:3px;
+      justify-content:center
+    }
+    .stage-bottom>span {
+      display:none
+    }
+  }
 }
 
 /* The short-phone height calculation needs the same transport allowance. */

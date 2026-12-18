@@ -22,6 +22,7 @@ export function adjacentCut(clips, current, direction) {
 }
 
 const markup = new WeakMap();
+const thumbnails = new WeakMap();
 export function updateTimelineMarkup(track, html) {
   if (markup.get(track) === html) return;
   track.innerHTML = html;
@@ -139,8 +140,6 @@ export function createTimelineView($, clock = () => performance.now()) {
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     const ZOOM_LEVELS = [1, 2, 4, 8], LABEL_WIDTH = 73;
     let zoom = 1, lastCurrent = 0, lastLen = 0;
-    // Reuse string construction only; markup remains the sole DOM-write guard.
-    let clipMarkup;
     // Zoom is presentation only: the tracks keep their true percentages while the
     // lane grows past the viewport, so clips and captions regain readable width.
     function setZoom(next) {
@@ -262,29 +261,21 @@ export function createTimelineView($, clock = () => performance.now()) {
     function render(state, len, { selected, thumbnail, hasAudio }) {
         renderLayers(state, len);
         $('#seek').max = len;
-        const background = thumbnail ? `background-image:url('${thumbnail}');background-size:auto 100%;` : '';
-        const parts = state.clips.map((clip, index) => {
-            // Fixed percentages share the same scale as captions, layers and the playhead.
-            const before = `<button class="clip" data-clip="${index}" style="flex:0 0 ${(clip.end - clip.start) / len * 100}%;`;
-            const after = `" ${attrs("title", "shell.clipRange", {index: index + 1, start: fmt(clip.start), end: fmt(clip.end)})}>` +
-                `<span>${index === 0 ? esc(state.fileName) : text('shell.clip', {index: index + 1})}</span></button>`;
-            return background ? [before, after] : before + after;
-        });
-        let clips;
-        if (!background) {
-            clips = parts.join('');
-            clipMarkup = undefined;
-        } else {
-            // Recompute every small field, including locale and in-place edits,
-            // before reusing HTML that repeats a large thumbnail for each clip.
-            const structure = parts.map(pair => pair.join('')).join('');
-            if (!clipMarkup || clipMarkup.structure !== structure || clipMarkup.background !== background) {
-                const html = parts.map(([before, after]) => before + background + after).join('');
-                clipMarkup = { structure, background, html };
-            }
-            clips = clipMarkup.html;
-        }
         const videoTrack = $('#videoTrack');
+        // One canvas JPEG can otherwise be repeated in the markup of 1,000 clips.
+        if (thumbnail && thumbnails.get(videoTrack) !== thumbnail) {
+            videoTrack.style.setProperty('--clip-thumbnail', `url("${thumbnail}")`);
+            thumbnails.set(videoTrack, thumbnail);
+        } else if (!thumbnail && thumbnails.has(videoTrack)) {
+            videoTrack.style.removeProperty('--clip-thumbnail');
+            thumbnails.delete(videoTrack);
+        }
+        // Fixed percentages share the same scale as captions, layers and the playhead.
+        const clips = state.clips.map((clip, index) =>
+            `<button class="clip" data-clip="${index}" style="flex:0 0 ${(clip.end - clip.start) / len * 100}%;" ` +
+            `${attrs("title", "shell.clipRange", {index: index + 1, start: fmt(clip.start), end: fmt(clip.end)})}>` +
+            `<span>${index === 0 ? esc(state.fileName) : text('shell.clip', {index: index + 1})}</span></button>`
+        ).join('');
         updateTimelineMarkup(videoTrack, clips);
         // Keep visual and accessible selection on the same surviving button.
         for (const button of videoTrack.querySelectorAll('[data-clip]')) {

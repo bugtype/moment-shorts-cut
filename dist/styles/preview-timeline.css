@@ -340,6 +340,8 @@ input[type=range] {
   box-shadow:inset 0 0 0 2px #c8d6ba;
   border-radius:5px;
   background:#e6ecdc;
+  background-image:var(--clip-thumbnail, none);
+  background-size:auto 100%;
   min-width:0;
   overflow:hidden;
   padding:0;

@@ -147,7 +147,7 @@ test('zoomed selection keeps existing playhead-follow scrolling without calling 
   f.assertNoWrites();
 });
 
-test('real clip timing, source-name and thumbnail changes still replace stale structural markup', async () => {
+test('clip timing and source-name changes replace stale markup while thumbnail updates retain selection', async () => {
   const f = await setup();
   f.activate(1, { detail: 0 });
   const old = f.track.children[1], writes = f.track.writes;
@@ -164,51 +164,45 @@ test('real clip timing, source-name and thumbnail changes still replace stale st
   assert.ok(timed.every(node => !node.isConnected));
   assert.match(f.track.innerHTML, /&lt;new &amp; source&gt;/);
   vm.runInContext('sources.thumbnail="data:image/png;base64,QQ=="; renderTimeline();', f.context);
-  assert.equal(f.track.writes, writes + 3);
-  assert.match(f.track.innerHTML, /background-image:url\('data:image\/png;base64,QQ=='\)/);
+  assert.equal(f.track.writes, writes + 2);
+  assert.equal(f.track.style['--clip-thumbnail'], 'url("data:image/png;base64,QQ==")');
+  assert.doesNotMatch(f.track.innerHTML, /data:image/);
   assert.deepEqual(f.track.children.map(node => node.classList.contains('active')), [false, true, false]);
   f.assertNoWrites();
 });
 
-test('thumbnail refresh reuses full clip HTML while empty backgrounds release the memo', async () => {
+test('all clips share one track thumbnail without remounting a focused button on refresh or removal', async () => {
   const f = await setup();
-  const joins = [];
-  f.context.thumbnailJoins = value => {
-    if (value.startsWith('<button class="clip"') && value.includes('background-image:url(')) joins.push(value);
+  const html = f.track.innerHTML, nodes = [...f.track.children], writes = f.track.writes;
+  const style = f.track.style, set = style.setProperty, changes = [];
+  style.setProperty = function(name, value) {
+    if (name === '--clip-thumbnail') changes.push(value);
+    set.call(this, name, value);
   };
-  // The project clip array belongs to this fixture's VM, so observe that realm's
-  // join rather than changing the host process's Array prototype.
-  vm.runInContext(`globalThis.originalClipJoin=Array.prototype.join;
-    Array.prototype.join=function(...args){
-      const value=Reflect.apply(originalClipJoin,this,args);thumbnailJoins(value);return value;
-    };`, f.context);
-  try {
-    vm.runInContext(`sources.thumbnail='data:image/jpeg;base64,'+'QUFB'.repeat(100);renderTimeline();`, f.context);
-    assert.equal(joins.length, 1);
-    const html = f.track.innerHTML, nodes = [...f.track.children], writes = f.track.writes;
-    nodes[1].focus();
-    f.activate(1, { detail: 0 });
-    vm.runInContext('renderTimeline();renderTimeline()', f.context);
-    assert.equal(joins.length, 1, 'unchanged refreshes do not join repeated thumbnail payloads');
-    assert.equal(f.track.innerHTML, html);
-    assert.equal(f.track.writes, writes);
-    assertNodes(f.track, nodes);
-    assert.equal(f.doc.activeElement, nodes[1]);
-    vm.runInContext(`sources.thumbnail='';renderTimeline();`, f.context);
-    assert.doesNotMatch(f.track.innerHTML, /background-image/);
-    assert.equal(joins.length, 1);
-    vm.runInContext(`sources.thumbnail='data:image/jpeg;base64,'+'QUFB'.repeat(100);renderTimeline();`, f.context);
-    assert.equal(joins.length, 2, 'empty background discarded the old full-string memo');
-    assert.equal(f.track.innerHTML, html);
-    assert.equal(f.track.writes, writes + 2);
-    assert.ok(nodes.every(node => !node.isConnected));
-    f.assertNoWrites();
-  } finally {
-    vm.runInContext('Array.prototype.join=originalClipJoin;delete globalThis.originalClipJoin;', f.context);
-  }
+  nodes[1].focus();
+  const original = 'data:image/jpeg;base64,' + 'QUFB'.repeat(8192);
+  const replacement = 'data:image/jpeg;base64,QkJC';
+  f.context.nextThumbnail = original;
+  vm.runInContext('sources.thumbnail=nextThumbnail;renderTimeline()', f.context);
+  f.activate(1, { detail: 0 });
+  vm.runInContext('renderTimeline();renderTimeline()', f.context);
+  assert.equal(f.track.innerHTML, html, 'clip markup stays independent of the image payload');
+  assert.deepEqual(changes, [`url("${original}")`]);
+  f.context.nextThumbnail = replacement;
+  vm.runInContext('sources.thumbnail=nextThumbnail;renderTimeline()', f.context);
+  assert.equal(style['--clip-thumbnail'], `url("${replacement}")`);
+  vm.runInContext("sources.thumbnail='';renderTimeline()", f.context);
+  assert.equal(style['--clip-thumbnail'], undefined);
+  vm.runInContext('sources.thumbnail=nextThumbnail;renderTimeline()', f.context);
+  assert.deepEqual(changes, [original, replacement, replacement].map(value => `url("${value}")`));
+  assert.equal(f.track.innerHTML, html);
+  assert.equal(f.track.writes, writes);
+  assertNodes(f.track, nodes);
+  assert.equal(f.doc.activeElement, nodes[1]);
+  f.assertNoWrites();
 });
 
-test('thumbnail markup memo includes localized labels and escaped names without hiding in-place edits', async () => {
+test('clip markup includes localized labels and escaped names without hiding in-place edits', async () => {
   const f = await setup(), originalLocale = f.context.getLocale();
   try {
     vm.runInContext(`sources.thumbnail='data:image/jpeg;base64,QUFB';renderTimeline();`, f.context);
@@ -218,7 +212,6 @@ test('thumbnail markup memo includes localized labels and escaped names without 
       ['Korean', `setLocale('ko',{persist:false})`, /클립 2/],
       ['escaped name', `state.fileName='<button style="flex:3;"> & 한국어 👨‍👩‍👧‍👦'`, /&lt;button style=&quot;flex:3;&quot;&gt; &amp; 한국어/],
       ['in-place trim', 'state.clips[1].end=5.25;timelineCache=null', new RegExp(`flex:0 0 ${3.25 / 9.25 * 100}%;`)],
-      ['thumbnail replacement', `sources.thumbnail='data:image/jpeg;base64,QkJC'`, /QkJC/],
     ]) {
       const previous = [...f.track.children], writes = f.track.writes;
       vm.runInContext(code + ';renderTimeline()', f.context);
@@ -234,7 +227,7 @@ test('thumbnail markup memo includes localized labels and escaped names without 
   } finally { f.context.setLocale(originalLocale, { persist: false }); }
 });
 
-test('thumbnail string memo preserves markup-owner repair and throwing or reentrant DOM setter ordering', async () => {
+test('clip rendering preserves markup-owner repair and throwing or reentrant DOM setter ordering', async () => {
   const f = await setup();
   vm.runInContext(`sources.thumbnail='data:image/jpeg;base64,QUFB';renderTimeline();`, f.context);
   vm.runInContext(`updateTimelineMarkup($('#videoTrack'),'<span>Other owner</span>');`, f.context);

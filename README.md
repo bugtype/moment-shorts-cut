@@ -229,10 +229,10 @@ The playback slider exposes a localized **output-time** value description using 
 
 **Select a timeline clip with the keyboard:** focus its video-track button with
 `Tab`, then press `Enter` or `Space` to select it, pause and seek to that occurrence's
-start, regardless of horizontal scrolling. Selection-only updates keep the focused
-button; mouse/touch selection still seeks to the pressed position within the clip.
-Selection itself does not edit, save or add undo history. Content, timing or thumbnail
-changes can still rebuild the track; this is not general focus or draft preservation.
+start, regardless of horizontal scrolling. Changing the selection or refreshing
+the thumbnail keeps the focused button in place. Clicking or tapping a clip seeks
+to that position within it. Selection itself does not edit, save or add undo history.
+Content or timing changes can still rebuild the track and reset focus.
 
 Fractional cuts also keep clip-start navigation on the selected occurrence after
 trimming, duplication, moving or range removal. Only the preview seek target is

@@ -12,7 +12,7 @@ export function createSessionMediaDialog({getProject, persistence, controller, q
             const id = 'sessionMedia' + kind;
             return `<div class="session-source">
                 <div class="panel-label" id="${id}Expected">${text('shell.' + id + 'Label')} · <bdi>${esc(name)}</bdi></div>
-                <input id="${id}" type="file" accept="${kind.toLowerCase()}/*" hidden>
+                <input id="${id}" type="file" accept="${kind === 'Video' ? 'video/*' : 'audio/*,.mp4,.m4a'}" hidden>
                 <button type="button" class="button" id="${id}Choose" aria-describedby="${id}Expected ${id}Name">${text('panels.choose' + kind)}</button>
                 <bdi class="modal-copy" id="${id}Name">${text('shell.sessionMediaEmpty')}</bdi>
             </div>`;

@@ -794,7 +794,7 @@ For these subtitle Unicode failures, CLI/MCP `error.path` identifies the zero-ba
 ## Troubleshooting
 
 - **The page does not load:** confirm `npm start` is still running. If port 4173 is occupied, stop the other server or set the `PORT` environment variable to an available port; use the address printed by the server.
-- **A video will not open, or export is unavailable:** try an H.264 MP4 or WebM input and another browser with the required media APIs. MOV support depends on the codec inside the file. For export errors, also try 720p.
+- **A video will not open, or export is unavailable** — Try an H.264 MP4 or WebM input and another browser with the required media APIs. MOV support depends on the codec inside the file. An MP4 can contain audio alone. If there is no playable video track, add the file in **Audio** to keep the current video. For export errors, also try 720p.
 - **Automatic captions fail:** use a short original with audible speech, check the selected language and network access, or import SRT/VTT and edit manually. The built-in sample cannot be transcribed.
 - **A project appears empty:** return to the same browser, host, and port. To restore JSON in another browser, first reconnect the original video and any additional audio, then choose **Project files → Import settings**.
 - **Saved templates cannot be read:** malformed custom templates or favorites are isolated for the session, and library save/delete/favorite changes are blocked to preserve the original storage values. Built-in templates and project editing remain available when the project itself loads. Reload retries reading; it does not repair the library. No entries are automatically deleted or salvaged.

@@ -91,6 +91,22 @@ test('duration checks cover saved timeline and source endpoints, finite audio; f
  }
  const f=fixture(),pending=f.start();f.probes[0].duration=12.04;await f.probe();f.video.duration=12.04;f.attach();assert.equal((await pending).ok,true);
 });
+for (const stage of ['probe','player']) {
+ test(`an audio-only video file at the ${stage} cannot grant session playback`, async () => {
+  const f=fixture(), pending=f.start();
+  Object.assign(stage==='probe' ? f.probes[0] : f.video, {videoWidth:0,videoHeight:0});
+  await f.probe();
+  f.attach();
+  const result=await pending;
+  assert.equal(result.ok,false);
+  assert.equal(result.error.code,'INVALID_MEDIA');
+  assert.equal(f.api.mediaReady(),false);
+  assert.equal(f.video.src,'old-video');
+  assert.equal(f.audio.src,'old-audio');
+  assert.deepEqual(f.sources,f.beforeSources);
+  assert.deepEqual(f.revoked.sort(),['new-1','new-2']);
+ });
+}
 test('cancel during probes or partial attach rolls back without adoption; late callbacks cannot change ownership',async()=>{
  for(const attaching of [false,true]){
   const f=fixture(),pending=f.start();if(attaching){await f.probe();f.video.emit('loadeddata');}

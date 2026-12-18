@@ -1,6 +1,12 @@
 import { LocalizedError } from './core/validation.mjs';
 import { message as msg } from './i18n.mjs';
 import { matchesMedia } from './media-identity.mjs';
+
+// An audio-only container can fire loadeddata on a video element with a valid duration.
+export function missingVideoTrack(video) {
+    return video.videoWidth === 0 && video.videoHeight === 0;
+}
+
 export function createMediaSources({ video, audio }, {
     createURL = file => URL.createObjectURL(file),
     revokeURL = url => URL.revokeObjectURL(url),
@@ -43,6 +49,8 @@ export function createMediaSources({ video, audio }, {
         await loaded;
         if (!Number.isFinite(video.duration) || video.duration <= 0)
             throw new LocalizedError(msg('errors.videoDurationRead'));
+        if (missingVideoTrack(video))
+            throw new LocalizedError(msg('errors.videoTrackMissing'));
         const thumb = createCanvas();
         const width = video.videoWidth, height = video.videoHeight;
         const scale = Math.min(320 / width, 180 / height);

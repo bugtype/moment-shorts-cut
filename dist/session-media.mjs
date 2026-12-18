@@ -1,5 +1,6 @@
 import { message } from './i18n.mjs';
 import { matchesMedia } from './media-identity.mjs';
+import { missingVideoTrack } from './media-sources.mjs';
 
 // Session-only recovery capability. This owner never writes project or storage state.
 export function createSessionMedia({ getProject, persistence, sources, video, audio, blocked = () => false }, {
@@ -88,6 +89,8 @@ export function createSessionMedia({ getProject, persistence, sources, video, au
         });
     }
     function compatible(project, v, a) {
+        if (project.kind === 'video' && missingVideoTrack(v))
+            throw { code: 'INVALID_MEDIA', ...message('errors.videoTrackMissing') };
         if (project.kind === 'video' && (!Number.isFinite(v.duration) || v.duration <= 0 ||
             Math.abs(v.duration - project.duration) > .05 || v.duration < project.duration ||
             project.clips.some(clip => clip.end > v.duration))) throw error('INVALID_MEDIA', 'Duration');

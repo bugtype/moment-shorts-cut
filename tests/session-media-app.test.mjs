@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { readFile } from 'node:fs/promises';
 import {createAppFixture} from './fixtures/app.mjs';
 import {initLocale,setLocale} from '../dist/i18n.mjs';
 
@@ -65,6 +66,17 @@ test('relink shows one selection per file and the picker can reopen the same fil
         pick.onclick();
         assert.equal(opened,3,'closed dialog cannot reopen a picker');
         f.open();
+    }
+});
+
+test('audio-only MP4 files can be chosen as added audio for editing and relinking', async () => {
+    const f=await fixture({audio:true});
+    f.open();
+    const shell=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
+    for (const [html,id] of [[shell,'audioInput'],[f.element('#modal').innerHTML,'sessionMediaAudio']]) {
+        const accept=html.match(new RegExp('<input[^>]*id="'+id+'"[^>]*accept="([^"]+)"'))[1].split(',');
+        assert.ok(accept.includes('audio/*'));
+        assert.ok(accept.includes('.mp4'));
     }
 });
 

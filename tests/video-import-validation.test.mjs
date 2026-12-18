@@ -41,6 +41,8 @@ async function fixture(withVideo = false) {
       video.readyState = 4;
       const file = urls.get(value);
       video.duration = file.duration;
+      video.videoWidth = file.audioOnly ? 0 : 1920;
+      video.videoHeight = file.audioOnly ? 0 : 1080;
       nativeTime = 0; // The native media load algorithm resets its source clock.
       const loaded = () => events.get(file.decodeError ? 'error' : 'loadeddata')?.();
       if (file.deferMetadata) pendingMetadata.push(loaded);
@@ -93,6 +95,25 @@ async function load(f, duration, options = {}) {
 }
 
 for (const withVideo of [false, true]) {
+  test(`an audio-only MP4 cannot replace a ${withVideo ? 'video' : 'demo'} project or its audio`, async () => {
+    const f = await fixture(withVideo), before = snapshot(f), raw = f.raw();
+    await load(f, 4, {audioOnly:true});
+    assert.deepEqual(snapshot(f), before);
+    assert.equal(f.settingsWrites(), 0);
+    assert.equal(f.storage.attempts.length, 0);
+    assert.equal(f.raw(), raw);
+    assert.equal(f.element('#videoInput').value, '');
+    assert.equal(f.element('#toast').getAttribute('data-i18n'), 'errors.videoTrackMissing');
+    assert.equal(f.audio.src, 'blob:original-audio');
+    if (withVideo) {
+      assert.equal(f.urls.get(f.video.src).name, 'original.mp4');
+      assert.equal(f.video.currentTime, 4);
+    } else assert.equal(f.video.src, '');
+    await load(f, 4);
+    assert.equal(f.evaluate('state.fileName'), 'candidate.mp4');
+    assert.equal(f.evaluate('state.duration'), 4);
+  });
+
   test(`a post-import preview failure cannot pair new project metadata with the old ${withVideo ? 'video' : 'demo'} source`, async () => {
     const f = await fixture(withVideo), create = f.doc.createElement;
     let canvases = 0, failed = false;

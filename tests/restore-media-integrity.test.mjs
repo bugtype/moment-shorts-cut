@@ -228,6 +228,15 @@ test('names are exact and are not normalized or compared to the project title', 
   await assertProtected(f, restored, original, { noAttachment: true });
 });
 
+test('a stored audio-only MP4 cannot count as a playable video on restore', async () => {
+  const original = videoProject();
+  const f = fixture(original, {video:{name:original.fileName, duration:12}}), restored = f.session();
+  Object.assign(restored.video, {videoWidth:0, videoHeight:0});
+  await restored.persistence.restore();
+  await assertProtected(f, restored, original);
+  assert.equal(restored.sources.thumbnail, '');
+});
+
 test('matching demo without stored media still restores normally', async () => {
   const original = createDemoProject(), f = fixture(original), restored = f.session();
   await restored.persistence.restore();

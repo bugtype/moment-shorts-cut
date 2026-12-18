@@ -262,6 +262,7 @@ export function createTimelineView($, clock = () => performance.now()) {
         renderLayers(state, len);
         $('#seek').max = len;
         const videoTrack = $('#videoTrack');
+        videoTrack.classList.toggle('demo-track', state.kind === 'demo' && !thumbnail);
         // One canvas JPEG can otherwise be repeated in the markup of 1,000 clips.
         if (thumbnail && thumbnails.get(videoTrack) !== thumbnail) {
             videoTrack.style.setProperty('--clip-thumbnail', `url("${thumbnail}")`);

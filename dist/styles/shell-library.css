@@ -320,7 +320,9 @@ a {
   cursor:pointer
 }
 .asset-thumb {
-  display:block;
+  display:grid;
+  place-items:center;
+  grid-template-rows:minmax(0,1fr);
   height:112px;
   border-radius:5px;
   overflow:hidden;

@@ -64,6 +64,7 @@ test('media, audio and settings markup retain current values and do not mutate f
   assert.match(mediaPanelMarkup(state, ''), /src="\.\/sample.svg"/);
   assert.match(mediaPanelMarkup(state, ''), /&lt;video&gt;&amp;\.mp4/);
   assert.match(mediaPanelMarkup({ ...state, kind: 'video' }, 'blob:fixture'), /src="blob:fixture" alt="업로드한 영상 썸네일"/);
+  assert.doesNotMatch(mediaPanelMarkup({ ...state, kind: 'video' }, ''), /<img|sample\.svg/);
   assert.doesNotMatch(audioPanelMarkup(state, false, 20), /id="audioOffset"/);
   const audio = audioPanelMarkup({ ...state, speed: 2, audioOffset: 3, audioVolume: 0.41 }, true, 20);
   assert.match(audio, /&lt;voice&gt;&amp;\.wav/);

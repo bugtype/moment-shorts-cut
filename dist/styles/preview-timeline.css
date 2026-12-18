@@ -350,7 +350,7 @@ input[type=range] {
 .clip.active {
   box-shadow:inset 0 0 0 2px #90a877,0 0 0 1px #90a877
 }
-.clip:before {
+.demo-track .clip:before {
   content:'';
   position:absolute;
   inset:0;

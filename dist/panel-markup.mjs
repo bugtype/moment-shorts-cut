@@ -96,13 +96,14 @@ export function captionsPanelMarkup({ captions, speakerLabels }, { toolsOpen, tr
 }
 
 export function mediaPanelMarkup({ kind, duration, fileName }, thumbnail, hasVideo = false) {
+    const image = thumbnail || (kind === 'demo' ? './sample.svg' : '');
     return (
         `<section class="asset-workspace" aria-labelledby="mediaPanelHeading">` +
         `<h1 class="panel-heading" id="mediaPanelHeading">${text('panels.media')}</h1>` +
         `<section class="asset-section" ${attrs('aria-label', 'panels.projectVideo')}>` +
         `<button class="asset-card full" id="assetSelect">` +
         `<span class="asset-thumb">` +
-        `<img src="${thumbnail || './sample.svg'}" ${attrs('alt', kind === 'demo' ? 'panels.sampleAlt' : 'panels.videoThumbnail')}>` +
+        (image ? `<img src="${esc(image)}" ${attrs('alt', kind === 'demo' ? 'panels.sampleAlt' : 'panels.videoThumbnail')}>` : icon('video')) +
         `<span class="duration">${fmt(duration)}</span>` +
         `</span>` +
         `<span class="asset-info">${icon('video')}<span>` +

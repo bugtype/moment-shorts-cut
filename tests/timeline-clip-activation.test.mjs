@@ -171,6 +171,24 @@ test('clip timing and source-name changes replace stale markup while thumbnail u
   f.assertNoWrites();
 });
 
+test('only the demo can paint sample artwork over the neutral clip background', async () => {
+  const f = await setup(), nodes = [...f.track.children];
+  let demo;
+  f.track.classList.toggle = (name, enabled) => { if (name === 'demo-track') demo = enabled; };
+  const draw = (kind, image) => {
+    f.context.nextSource = {kind, image};
+    vm.runInContext('state.kind=nextSource.kind; sources.thumbnail=nextSource.image; renderTimeline()', f.context);
+    assertNodes(f.track, nodes);
+    return demo;
+  };
+  assert.equal(draw('demo', ''), true);
+  assert.equal(draw('demo', 'data:image/jpeg;base64,QQ=='), false);
+  assert.equal(draw('video', 'data:image/jpeg;base64,QQ=='), false);
+  assert.equal(draw('video', ''), false);
+  assert.equal(draw('demo', ''), true);
+  f.assertNoWrites();
+});
+
 test('all clips share one track thumbnail without remounting a focused button on refresh or removal', async () => {
   const f = await setup();
   const html = f.track.innerHTML, nodes = [...f.track.children], writes = f.track.writes;

@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { isMain } from '../scripts/is-main.mjs';
 import { createPreviewServer } from '../scripts/serve.mjs';
 import { checkLayout } from './browser-layout.mjs';
+import { checkTabs, checkQuota } from './browser-storage.mjs';
 
 function preventPlayback() {
   const blocked = () => { throw new Error('Media is disabled in browser QA'); };
@@ -11,6 +12,23 @@ function preventPlayback() {
   HTMLCanvasElement.prototype.captureStream = blocked;
   window.AudioContext = window.webkitAudioContext = class { constructor() { blocked(); } };
   if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = blocked;
+}
+
+async function runIsolated(browser, origin, check) {
+  const context = await browser.newContext({locale:'ko-KR', serviceWorkers:'block', acceptDownloads:false});
+  try {
+    context.setDefaultTimeout(8000);
+    await context.addInitScript(preventPlayback);
+    await context.route('**/*', route => new URL(route.request().url()).origin === origin
+      ? route.continue() : route.abort());
+    const errors = [];
+    context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
+    const summary = await check(context, origin);
+    if (errors.length) throw new Error(errors.join('\n'));
+    console.log(summary);
+  } finally {
+    await context.close();
+  }
 }
 
 async function run() {
@@ -30,16 +48,8 @@ async function run() {
       channel:'chrome', headless:true, args:['--mute-audio', '--disable-background-networking'],
     });
     console.log('Chrome', browser.version());
-    const context = await browser.newContext({locale:'ko-KR', serviceWorkers:'block', acceptDownloads:false});
-    context.setDefaultTimeout(8000);
-    await context.addInitScript(preventPlayback);
-    await context.route('**/*', route => new URL(route.request().url()).origin === origin
-      ? route.continue() : route.abort());
-    const errors = [];
-    context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
-    const summary = await checkLayout(context, origin);
-    if (errors.length) throw new Error(errors.join('\n'));
-    console.log(summary);
+    for (const check of [checkLayout, checkTabs, checkQuota])
+      await runIsolated(browser, origin, check);
   } finally {
     try { await browser?.close(); }
     finally {

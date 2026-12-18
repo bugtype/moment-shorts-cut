@@ -245,7 +245,11 @@ test('preview serves modules with correct MIME types and never serves repository
   // wrap the player so the scrubber spans the full width.
   assert.match(compactShell, /\.player-bar \.icon-button,\.player-bar \.play-button \{\s*width:38px;\s*height:38px/);
   assert.match(compactShell, /\.timeline-tools \.icon-button \{\s*width:36px;\s*height:36px/);
-  assert.match(compactShell, /@media \(max-width:430px\) \{\s*\.editor-area \{\s*--player-h:98px\s*\}\s*\.player-bar \{\s*flex-wrap:wrap/);
+  const previewCss = await (await fetch(`${origin}/styles/preview-timeline.css`)).text();
+  assert.match(previewCss, /\.editor-area\s*\{[^}]*container:editor \/ inline-size/);
+  assert.match(compactShell, /@media \(max-width:540px\) \{\s*\.editor-area \{\s*--player-h:98px/);
+  assert.match(compactShell, /@container editor \(max-width:540px\) \{\s*\.player-bar \{\s*flex-wrap:wrap/);
+  assert.match(compactShell, /@media \(max-width:380px\) \{[^@]*\.timeline-tools \.text-button \{[^}]*white-space:nowrap/);
   assert.match(compactShell, /\.player-bar \.cut-seek-group \{\s*order:10;\s*flex:1 0 100%/);
   // Short portrait phones cap the stage so the player stays above the fixed rail.
   assert.match(compactShell, /--player-h:98px/);

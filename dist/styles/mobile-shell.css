@@ -249,12 +249,24 @@
   }
 }
 
-/* Phones get a full-width cut-navigation and scrubber group: the player wraps to two rows so seeking is
-   not squeezed between the transport buttons and the speed menu. */
-@media (max-width:430px) {
+/* At 320px the English controls otherwise push Move right beyond the track.
+   Keep both text labels intact and the six icon buttons at their touch size. */
+@media (max-width:380px) {
+  .timeline-tools { padding:0 4px }
+  .timeline-tools .tool-group { gap:1px }
+  .timeline-tools .text-button { padding:0 4px; white-space:nowrap }
+  .timeline-tools .thin-divider,.timeline-tools .text-button .icon { display:none }
+}
+
+/* The short-phone height calculation needs the same transport allowance. */
+@media (max-width:540px) {
   .editor-area {
     --player-h:98px
   }
+}
+/* Docked panels also narrow the player. Follow the editor column so the
+   scrubber and cut buttons cannot collapse into the mute control. */
+@container editor (max-width:540px) {
   .player-bar {
     flex-wrap:wrap;
     height:auto;
@@ -273,6 +285,9 @@
   .player-bar #timeDisplay {
     flex:1;
     min-width:0
+  }
+  .timeline-hint {
+    display:none
   }
 }
 

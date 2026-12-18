@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createDemoProject} from '../dist/core/project.mjs';
+import {createDemoProject, projectSubtitles} from '../dist/core/project.mjs';
 import {prepareCommand} from '../dist/core/commands.mjs';
 import {inspectCaptionOverlaps} from '../dist/core/caption-overlaps.mjs';
 import {captionOccurrences} from '../dist/captions.mjs';
@@ -66,4 +66,29 @@ test('tiny positive projections retain exact comparisons while collapsed output 
  const p=project([{start:0,end:Number.MIN_VALUE}]);p.speed=4;
  assert.throws(()=>inspectCaptionOverlaps(p),error=>error.code==='INVALID_ARGUMENT'&&error.path==='project.captions[0]');
  const tiny=project([{start:0,end:1e-10},{start:5e-11,end:2e-10}]);tiny.speed=4;assert.equal(verify(tiny).flaggedOccurrences,2);
+});
+
+test('a source cue spanning adjacent fractional cuts has no artificial gaps or overlaps', () => {
+  const p = project([{start:0, end:86400, text:'Across cuts'}]);
+  p.duration = 86400;
+  p.clips = [{start:0, end:.1005}, {start:.3, end:1.3}, {start:80000, end:80001}, {start:.3, end:1.3}];
+  for (const speed of [.25, 1, 1.333, 4]) {
+    p.speed = speed;
+    const rows = captionOccurrences(p.captions, p.clips, speed);
+    assert.equal(rows.length, p.clips.length);
+    for (let i = 1; i < rows.length; i++) assert.equal(rows[i].start, rows[i - 1].end);
+    assert.equal(prepareCommand(p, 'captions.overlaps', {}).data.flaggedOccurrences, 0);
+    assert.equal(prepareCommand(p, 'captions.inspect', {review:{}}).data.counts.overlap, 0);
+  }
+});
+
+test('SRT and VTT use the same millisecond for both sides of a half-millisecond cut', () => {
+  const p = project([{start:0, end:2, text:'One cue'}]);
+  p.clips = [{start:0, end:.1005}, {start:.3, end:1.3}];
+  for (const format of ['srt', 'vtt']) {
+    const times = projectSubtitles(p, {format}).split('\n').filter(line => line.includes(' --> '));
+    const boundary = format === 'srt' ? '00:00:00,101' : '00:00:00.101';
+    assert.equal(times[0].split(' --> ')[1], boundary);
+    assert.equal(times[1].split(' --> ')[0], boundary);
+  }
 });

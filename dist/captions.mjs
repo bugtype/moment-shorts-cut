@@ -100,7 +100,9 @@ export function captionOccurrences(captions, clips, speed = 1) {
   for (const [clipIndex, clip] of clips.entries()) {
     for (const [captionIndex, cap] of candidates(clip)) {
       const start = Math.max(clip.start, cap.start), end = Math.min(clip.end, cap.end);
-      if (end > start) append(cap,captionIndex,offset+start-clip.start,offset+end-clip.start,clipIndex);
+      // Use clip-relative times before adding the timeline offset. At a cut
+      // both sides must share the exact same endpoint, even after rounding to ms.
+      if (end > start) append(cap, captionIndex, offset + (start - clip.start), offset + (end - clip.start), clipIndex);
     }
     offset += clip.end - clip.start;
   }

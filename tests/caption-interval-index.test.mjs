@@ -19,7 +19,7 @@ function exhaustive(captions,clips,speed=1) {
   for(const [clipIndex,clip] of clips.entries()){
     for(const [index,cap] of captions.entries())if(cap.basis!=='timeline'){
       const start=Math.max(clip.start,cap.start),end=Math.min(clip.end,cap.end);
-      if(end>start)append(cap,index,offset+start-clip.start,offset+end-clip.start,clipIndex);
+      if(end>start)append(cap,index,offset+(start-clip.start),offset+(end-clip.start),clipIndex);
     }
     offset+=clip.end-clip.start;
   }

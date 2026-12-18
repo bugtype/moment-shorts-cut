@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import { createAppFixture } from './fixtures/app.mjs';
 import { installClipTrackDom } from './fixtures/timeline-clip-dom.mjs';
 import { validateProject } from '../dist/core/project.mjs';
+import { prepareCommand } from '../dist/core/commands.mjs';
 
 const SHORT = [{start:0,end:.1},{start:0,end:.1},{start:1.1,end:1.2},{start:0,end:.1},{start:50,end:51}];
 async function setup(clips = SHORT, speed = 1) {
@@ -49,12 +50,31 @@ for (const speed of [.25, 1, 4]) {
   });
 }
 
-test('valid fractional pointer positions retain their exact existing seek target', async () => {
+test('fractional pointer positions are relative to the listed clip start', async () => {
   const f = await setup();
   f.activate(4, 1, 250);
-  const expected = SHORT.slice(0, 4).reduce((sum, clip) => sum + clip.end - clip.start, 0) + .375;
+  const expected = prepareCommand(f.evaluate('state'), 'timeline.list', {}).data.clips[4].timelineStart + .375;
   assert.equal(f.evaluate('current'), expected);
   f.assertOccurrence(4);
+});
+
+test('typed seek, cut navigation and clip activation agree at exact fractional boundaries', async () => {
+  const f = await setup([{start:0,end:.1},{start:80000,end:80000.1},{start:4,end:5}]);
+  const rows = prepareCommand(f.evaluate('state'), 'timeline.list', {}).data.clips;
+  const cut = rows[2].timelineStart;
+  f.element('#timeDisplay').onclick();
+  f.element('#outputSeekTime').value = String(cut);
+  f.element('#confirmOutputSeek').onclick();
+  assert.equal(f.evaluate('current'), cut);
+  assert.equal(f.element('#sourceVideo').currentTime, 4);
+  f.element('#previousCutButton').onclick();
+  assert.equal(f.evaluate('current'), rows[1].timelineStart);
+  f.element('#nextCutButton').onclick();
+  assert.equal(f.evaluate('current'), cut);
+  f.activate(2);
+  f.assertOccurrence(2);
+  assert.equal(f.evaluate('current'), cut);
+  assert.equal(f.evaluate('seekSaves'), 0);
 });
 
 test('trim returns to the selected occurrence and keeps one reversible edit', async () => {

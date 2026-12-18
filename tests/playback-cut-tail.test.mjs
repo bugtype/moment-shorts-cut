@@ -133,6 +133,19 @@ for (const kind of ['demo', 'video']) test(`loop waits for the exact end before 
   } finally {f.close();}
 });
 
+for (const recording of [false, true]) test(`native cut seeks and rendered clocks start on the same clip (recording ${recording})`, async () => {
+  const clips = [{start:0,end:.1005}, {start:1.1,end:2.1}, {start:5,end:6}];
+  const f = await fixture({recording, clips});
+  try {
+    await f.tick(.1005);
+    await f.tick(2.1);
+    assert.equal(f.evaluate('current'), 1.1005);
+    assert.equal(f.evaluate('video.currentTime'), 5);
+    assert.equal(f.draws.at(-1).source, 5);
+    assert.equal(f.draws.at(-1).timeline, 1.1005);
+  } finally { f.close(); }
+});
+
 for (const recording of [false, true]) test(`reordered fractional clips retain tails and complete (recording ${recording})`, async () => {
   const clips=[{start:5.1,end:5.2},{start:.1,end:.3},{start:2.1,end:2.5}];
   const f=await fixture({recording,clips});

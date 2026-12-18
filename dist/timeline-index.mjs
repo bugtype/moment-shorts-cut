@@ -20,8 +20,9 @@ export function buildTimelineEntries(clips) {
 export function locateTimelineEntry(entries, t) {
     let low = 0, high = entries.length - 1;
     while (low < high) {
-        const middle = (low + high) >> 1, entry = entries[middle];
-        if (t < entry.offset + entry.clip.end - entry.clip.start)
+        const middle = (low + high) >> 1;
+        // Use the very offset that timeline.list and cut navigation expose.
+        if (t < entries[middle + 1].offset)
             high = middle;
         else
             low = middle + 1;
@@ -29,7 +30,8 @@ export function locateTimelineEntry(entries, t) {
     const entry = entries[low];
     return {
         index: entry.index,
-        source: entry.clip.start + clamp(t - entry.offset, 0, entry.clip.end - entry.clip.start),
+        source: t >= addClip(entry.offset, entry.clip) ? entry.clip.end :
+            entry.clip.start + clamp(t - entry.offset, 0, entry.clip.end - entry.clip.start),
         offset: entry.offset,
     };
 }

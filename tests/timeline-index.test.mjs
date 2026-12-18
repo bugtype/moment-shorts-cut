@@ -29,14 +29,14 @@ test('timeline lookup preserves repeated-range boundaries, clamping and nonfinit
   assert.throws(() => locateTimelineEntry([],0), TypeError);
 });
 
-test('timeline mapping retains historical floating-point grouping rather than normalizing boundaries', () => {
+test('timeline mapping selects each clip at its own unrounded offset', () => {
   const small = buildTimelineEntries([{start:0,end:.1},{start:.2,end:.3}]);
   assert.equal(small.total, .19999999999999998);
   const {entries,total} = buildTimelineEntries([{start:0,end:.1},{start:80000,end:80000.1},{start:1,end:2}]);
   assert.equal(entries[2].offset, .20000000000582077);
   assert.equal(total, 1.2000000000058209);
-  // The search's (offset + end) - start threshold differs from offset + (end - start).
-  assert.deepEqual(locateTimelineEntry(entries,entries[2].offset), {index:1,source:80000.1,offset:.1});
+  assert.equal(locateTimelineEntry(entries,entries[2].offset - Number.EPSILON).index, 1);
+  assert.deepEqual(locateTimelineEntry(entries,entries[2].offset), {index:2,source:1,offset:entries[2].offset});
   assert.deepEqual(locateTimelineEntry(entries,.20000000001164153), {index:2,source:1.0000000000058207,offset:entries[2].offset});
   const tiny = buildTimelineEntries([{start:0,end:Number.MIN_VALUE},{start:0,end:1}]);
   assert.equal(tiny.entries[1].offset, Number.MIN_VALUE);

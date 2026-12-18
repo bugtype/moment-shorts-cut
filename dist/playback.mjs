@@ -298,11 +298,12 @@ export function createPlayback(app, {
         if (state.kind === 'video') {
             if (!app.video.seeking) {
                 const clip = state.clips[old.index];
-                app.current = clamp(old.offset + app.video.currentTime - clip.start, old.offset, old.offset + clip.end - clip.start);
+                const boundary = old.offset + (clip.end - clip.start);
+                app.current = clamp(old.offset + (app.video.currentTime - clip.start), old.offset, boundary);
                 // Do not discard an authored tail before the observed source reaches its end.
                 if (app.video.currentTime >= clip.end || app.video.ended) {
                     if (old.index + 1 < state.clips.length) {
-                        app.current = old.offset + clip.end - clip.start;
+                        app.current = boundary;
                         if (app.exporting) {
                             // No further playback frame runs until this owned seek
                             // and native play settle; cancellation invalidates both.

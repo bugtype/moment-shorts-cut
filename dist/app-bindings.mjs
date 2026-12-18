@@ -179,7 +179,7 @@ export function bindUi(app) {
         const selectionChanged = app.selected !== +clip.dataset.clip;
         app.selected = +clip.dataset.clip;
         const current = app.state.clips[app.selected], rect = clip.getBoundingClientRect();
-        const offset = app.state.clips.slice(0, app.selected).reduce((sum, item) => sum + item.end - item.start, 0);
+        const offset = app.state.clips.slice(0, app.selected).reduce((sum, item) => sum + (item.end - item.start), 0);
         const fraction = event.detail === 0 ? 0 : clamp((event.clientX - rect.left) / rect.width, 0, .999);
         const time = clipSeekTime(app.state.clips, app.selected, offset + fraction * (current.end - current.start));
         if (time !== null) app.seekTo(time);

@@ -11,12 +11,9 @@ export function adjacentCut(clips, current, direction) {
   for (const clip of clips) {
     const length = clip.end - clip.start;
     if (!Number.isFinite(length) || length <= 0) return null;
-    // Match locateTimelineEntry's internal boundary arithmetic, not a nearby
-    // rounded target that can still select the preceding source clip.
-    boundaries.push(offset + clip.end - clip.start);
     offset += length;
+    boundaries.push(offset);
   }
-  boundaries[boundaries.length - 1] = offset; // Keep the original final endpoint.
   const candidates = direction < 0 ? boundaries.reverse() : boundaries;
   return candidates.find(boundary => {
     const tolerance = Number.EPSILON * Math.max(Math.abs(current), Math.abs(boundary)) * 8;

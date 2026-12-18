@@ -11,12 +11,12 @@ test('clip navigation preserves valid targets and rejects missing occurrence ind
   assert.equal(clipSeekTime([],0), null);
 });
 
-test('clip navigation uses a representable lookup boundary without changing the index contract', () => {
+test('clip navigation and direct lookup agree at an exact fractional offset', () => {
   const clips = [{start:0,end:.1},{start:80000,end:80000.1},{start:1,end:2}];
   const {entries} = buildTimelineEntries(clips);
-  assert.equal(locateTimelineEntry(entries, entries[2].offset).index, 1);
+  assert.equal(locateTimelineEntry(entries, entries[2].offset).index, 2);
   const target = clipSeekTime(clips,2);
-  assert.equal(target, .20000000001164153);
+  assert.equal(target, entries[2].offset);
   assert.equal(locateTimelineEntry(entries,target).index, 2);
   assert.equal(clipSeekTime(clips,0,NaN), 0);
   assert.equal(clipSeekTime(clips,1,Infinity), .1);

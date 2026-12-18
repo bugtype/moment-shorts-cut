@@ -59,8 +59,8 @@ test('actual transport cut buttons pause and seek without project, selection, tr
 });
 test('decimal cut navigation reaches the intended source clip in both directions without changing editing state',async()=>{
  for(const [ranges,boundary] of [
-  [[{start:0,end:1.1},{start:2.2,end:3.3},{start:10,end:12}],2.2],
-  [[{start:0,end:1.1},{start:10,end:12.2},{start:3,end:5}],3.299999999999999],
+  [[{start:0,end:1.1},{start:2.2,end:3.3},{start:10,end:12}],1.1 + (3.3 - 2.2)],
+  [[{start:0,end:1.1},{start:10,end:12.2},{start:3,end:5}],1.1 + (12.2 - 10)],
  ]){
   const {context,evaluate,element}=await createAppFixture();context.cutClips=ranges;
   vm.runInContext("state.kind='video';state.fileName='generated.mp4';state.duration=20;video.duration=20;state.clips=cutClips;state.speed=2;timelineCache=null;current=0;selected=1;history=[JSON.stringify(state)];future=[JSON.stringify(state)];renderTimeline();renderInspector();globalThis.navigationSaves=0;scheduleSave=()=>navigationSaves++;",context);

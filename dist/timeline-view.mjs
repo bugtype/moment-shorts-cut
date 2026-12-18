@@ -108,6 +108,32 @@ function survivingCaptions(children, occurrences, from) {
   return remaining;
 }
 
+function placeCaption(track, button, before) {
+  // Native same-parent moves preserve focus. Older browsers need the
+  // insertBefore fallback and the guarded focus repair below.
+  if (button.parentNode === track && typeof track.moveBefore === 'function')
+    track.moveBefore(button, before);
+  else track.insertBefore(button, before);
+}
+
+// The map iterates in the requested order. If a single delayed cue now
+// follows a run of its former neighbors, move it once instead of moving
+// every neighbor ahead of it. Other changes use the normal reconciliation.
+function moveDelayedCaption(track, remaining, from) {
+  const children = track.children, first = children[from];
+  let end = from;
+  for (const next of remaining.values()) {
+    if (!next) return;
+    if (next === first) {
+      if (end <= from + 1) return;
+      placeCaption(track, first, children[end + 1] || null);
+      return first;
+    }
+    end++;
+    if (children[end] !== next) return;
+  }
+}
+
 export function renderCaptionTrack(track, occurrences, duration, speed) {
   const document = track.ownerDocument, focused = document.activeElement;
   const locale = getLocale(), children = track.children;
@@ -117,6 +143,8 @@ export function renderCaptionTrack(track, occurrences, duration, speed) {
     let current = children[index];
     if (!previous && current && current.dataset.captionKey !== key) {
       previous = survivingCaptions(children, occurrences, index);
+      const moved = moveDelayedCaption(track, previous, index);
+      if (moved && moved === focused) movedFocus = true;
       current = children[index];
     }
     const button = (previous ? previous.get(key) : current) || document.createElement('button');
@@ -125,7 +153,7 @@ export function renderCaptionTrack(track, occurrences, duration, speed) {
     // Keep the pointer/keyboard target alive while a field commits on blur.
     if (current !== button) {
       if (button === focused) movedFocus = true;
-      track.insertBefore(button, current || null);
+      placeCaption(track, button, current || null);
     }
   });
   for (let i = children.length - 1; i >= occurrences.length; i--) children[i].remove();

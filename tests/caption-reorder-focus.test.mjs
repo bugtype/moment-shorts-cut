@@ -78,6 +78,46 @@ test('trimming out early and middle occurrences never moves or blurs the survivi
     assert.equal(f.document.activeElement, target);
 });
 
+test('delaying a single cue moves only that button across an otherwise stable run', () => {
+    for (const destination of [8, 255]) for (const focus of [1, 5]) {
+        const f = installFocusMoves(createTrack());
+        const cues = Array.from({length:256}, (_, i) => ({
+            captionIndex:i, clipIndex:0, start:i, end:i+1, text:String(i),
+        }));
+        renderCaptionTrack(f.track, cues, 256, 1);
+        const nodes = [...f.track.children];
+        f.document.activeElement = nodes[focus];
+        const later = cues.splice(1, 1)[0];
+        later.start = destination + .5; later.end = destination + 1;
+        cues.splice(destination, 0, later);
+        renderCaptionTrack(f.track, cues, 256, 1);
+        assert.equal(f.moves, 1);
+        assert.equal(f.document.activeElement, nodes[focus]);
+        assert.equal(f.events.length, focus === 1 ? 1 : 0);
+        cues.forEach(({captionIndex}, i) => assert.equal(f.track.children[i], nodes[captionIndex]));
+        assert.equal(nodes[1].dataset.captionTime, String(later.start));
+    }
+});
+
+test('native same-parent moves keep focus without running fallback focus restoration', () => {
+    const f = fixture(), moved = [];
+    f.a.parentNode = f.b.parentNode = f.track;
+    f.track.moveBefore = (node, anchor) => {
+        assert.equal(node.parentNode, f.track);
+        moved.push(node);
+        f.track.children.splice(f.track.children.indexOf(node), 1);
+        f.track.children.splice(anchor ? f.track.children.indexOf(anchor) : f.track.children.length, 0, node);
+    };
+    undoOrder(f);
+    assert.deepEqual(moved, [f.a]);
+    assert.deepEqual(f.track.children, [f.a, f.b]);
+    assert.equal(f.document.activeElement, f.a);
+    assert.equal(f.moves, 0);
+    assert.equal(f.events.length, 0);
+    renderCaptionTrack(f.track, [first, second, {...second, captionIndex:2}], 12, 1);
+    assert.equal(moved.length, 1, 'new buttons still use normal insertion');
+});
+
 test('surviving moved caption keeps focus without scroll after reorder', () => {
     const f = fixture();
     undoOrder(f);

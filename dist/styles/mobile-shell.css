@@ -137,6 +137,8 @@
     flex:0 0 auto
   }
   .timeline-body {
+    /* Keep the labels and playhead as tall as the scrollable tracks. */
+    align-items:flex-start;
     overflow-y:auto;
     overscroll-behavior:contain;
     scrollbar-width:thin
@@ -192,6 +194,7 @@
   }
   .editor-area:has(.timeline:not(.collapsed)) .timeline {
     height:calc(100dvh - 66px - 58px - var(--player-h,56px) - env(safe-area-inset-bottom));
+    min-height:90px;
     display:flex;
     flex-direction:column
   }
@@ -333,6 +336,26 @@
   }
   .timeline-hint {
     display:none
+  }
+}
+
+/* An expanded 480×270 viewport otherwise has only 2px left for the tracks.
+   Use the full-width player here, retaining both 38px cut buttons. */
+@media (min-width:480px) and (max-width:540px) and (max-height:360px) {
+  .editor-area:has(.timeline:not(.collapsed)) {
+    --player-h:56px
+  }
+  .editor-area:has(.timeline:not(.collapsed)) .player-bar {
+    flex-wrap:nowrap;
+    height:56px;
+    min-height:0
+  }
+  .editor-area:has(.timeline:not(.collapsed)) .cut-seek-group {
+    order:0;
+    flex:1
+  }
+  .editor-area:has(.timeline:not(.collapsed)) #timeDisplay {
+    flex:0 0 auto
   }
 }
 

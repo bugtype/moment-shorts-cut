@@ -91,6 +91,30 @@ test('selection-only changes keep clip buttons and focused activation target mou
   f.assertNoWrites();
 });
 
+test('changing clips updates only the two pressed buttons and leaves unrelated tracks alone', async () => {
+  const f = await setup(), before = f.unchangedState(), writes = [];
+  f.track.children.forEach((button, index) => {
+    const set = button.setAttribute;
+    button.setAttribute = function(name, value) {
+      writes.push([index, name, value]);
+      set.call(this, name, value);
+    };
+  });
+  vm.runInContext('globalThis.laneDraws=0; const renderLanes=timelineView.render; timelineView.render=(...args)=>{laneDraws++;renderLanes(...args)}', f.context);
+  f.activate(2, {detail: 0});
+  assertPressedSelection(f);
+  assert.deepEqual(writes, [[0, 'aria-pressed', 'false'], [2, 'aria-pressed', 'true']]);
+  writes.length = 0;
+  f.activate(2, {detail: 1, clientX: 300});
+  assert.equal(f.evaluate('current'), 8, 'clicking the same clip still seeks');
+  assert.equal(f.evaluate('laneDraws'), 0);
+  assertPressedSelection(f);
+  vm.runInContext('renderTimeline()', f.context);
+  assert.deepEqual(writes, [], 'an unchanged selection never rewrites pressed state');
+  assert.deepEqual(f.unchangedState(), before);
+  f.assertNoWrites();
+});
+
 test('selection refreshes do not steal outside focus or alter uncommitted trim drafts', async () => {
   const f = await setup(), before = f.unchangedState();
   const outside = f.element('#projectName');

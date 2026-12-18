@@ -195,7 +195,7 @@ export function bindUi(app) {
         if (!clip)
             return;
         app.pause();
-        const selectionChanged = app.selected !== +clip.dataset.clip;
+        const previous = app.selected;
         app.selected = +clip.dataset.clip;
         const current = app.state.clips[app.selected], rect = clip.getBoundingClientRect();
         const offset = app.state.clips.slice(0, app.selected).reduce((sum, item) => sum + (item.end - item.start), 0);
@@ -203,9 +203,9 @@ export function bindUi(app) {
         const time = clipSeekTime(app.state.clips, app.selected, offset + fraction * (current.end - current.start));
         if (time !== null) app.seekTo(time);
         app.renderInspector();
-        app.renderTimeline();
+        app.timelineView.selectClip(app.selected, previous);
         app.openInspector('clip');
-        if (app.panel === 'settings' && selectionChanged)
+        if (app.panel === 'settings' && app.selected !== previous)
             app.renderPanel();
     };
     $('#ruler').onclick = event => {

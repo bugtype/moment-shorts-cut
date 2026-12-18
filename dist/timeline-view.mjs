@@ -306,6 +306,24 @@ export function createTimelineView($, clock = () => performance.now()) {
         ).join('');
     }
 
+    function setClipPressed(button, active) {
+        button.classList.toggle('active', active);
+        if (button.getAttribute('aria-pressed') !== String(active))
+            button.setAttribute('aria-pressed', String(active));
+    }
+
+    function selectClip(selected, previous) {
+        const track = $('#videoTrack');
+        // The lane has one direct button per occurrence in edited order.
+        if (track.children?.[previous] && track.children[selected]) {
+            if (selected !== previous) setClipPressed(track.children[previous], false);
+            setClipPressed(track.children[selected], true);
+            return;
+        }
+        for (const button of track.querySelectorAll('[data-clip]'))
+            setClipPressed(button, +button.dataset.clip === selected);
+    }
+
     function render(state, len, { selected, thumbnail, hasAudio }) {
         renderLayers(state, len);
         $('#seek').max = len;
@@ -326,12 +344,7 @@ export function createTimelineView($, clock = () => performance.now()) {
             `<span>${index === 0 ? esc(state.fileName) : text('shell.clip', {index: index + 1})}</span></button>`
         ).join('');
         updateTimelineMarkup(videoTrack, clips);
-        // Keep visual and accessible selection on the same surviving button.
-        for (const button of videoTrack.querySelectorAll('[data-clip]')) {
-            const active = +button.dataset.clip === selected;
-            button.classList.toggle('active', active);
-            button.setAttribute('aria-pressed', String(active));
-        }
+        selectClip(selected);
         renderCaptions(state, len);
         const total = len / state.speed;
         renderRuler(total);
@@ -383,5 +396,5 @@ export function createTimelineView($, clock = () => performance.now()) {
             }
         }
     }
-    return { render, renderLayers, resize, updateTime, setCollapsed, isCollapsed: () => collapsed, setZoom, cycleZoom, getZoom: () => zoom, zoomLevels: () => [...ZOOM_LEVELS] };
+    return { render, renderLayers, selectClip, resize, updateTime, setCollapsed, isCollapsed: () => collapsed, setZoom, cycleZoom, getZoom: () => zoom, zoomLevels: () => [...ZOOM_LEVELS] };
 }

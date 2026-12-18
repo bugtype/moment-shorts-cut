@@ -1,4 +1,4 @@
-import {text, attrs, setText, setAttr, formatError} from './i18n.mjs';
+import {text, attrs, setText, setAttr, formatError, getLocale} from './i18n.mjs';
 import { captionOccurrences } from './captions.mjs';
 import { esc, fmt } from './ui-format.mjs';
 
@@ -61,26 +61,46 @@ function updateLayerTrack(track, html, blocks) {
   markup.set(track, html);
 }
 
+// Occurrences are rebuilt on each edit and callers may also mutate them in place.
+// Keep only the values last painted on each button, never the project or cue.
+const captionPaint = new WeakMap();
+function paintCaption(button, key, caption, duration, speed, locale) {
+  const {captionIndex, start, end, text} = caption;
+  const last = captionPaint.get(button);
+  if (!last || last.key !== key) {
+    button.className = 'caption-block';
+    button.dataset.captionKey = key;
+    button.dataset.captionIndex = String(captionIndex);
+  }
+  const moved = !last || last.start !== start;
+  const labelChanged = moved || last.key !== key || last.speed !== speed || last.locale !== locale || last.text !== text;
+  const resized = moved || last.end !== end || last.duration !== duration;
+  if (moved) button.dataset.captionTime = String(start);
+  if (labelChanged)
+    setAttr(button, 'aria-label', 'shell.captionA11y', {index: captionIndex + 1, seconds: (start / speed).toFixed(1), caption: text});
+  // Equal textContent assignments still replace Text children. Reuse only the
+  // canonical nonempty leaf; the setter keeps repairing all other shapes.
+  const child = button.firstChild;
+  if (!text || !child || child.nodeType !== 3 || button.childNodes.length !== 1 || child.data !== text)
+    button.textContent = text;
+  if (resized) {
+    button.style.left = `${start / duration * 100}%`;
+    button.style.width = `${(end - start) / duration * 100}%`;
+  }
+  if (labelChanged || resized)
+    captionPaint.set(button, {key, start, end, text, duration, speed, locale});
+}
+
 export function renderCaptionTrack(track, occurrences, duration, speed) {
   const document = track.ownerDocument, focused = document.activeElement;
+  const locale = getLocale();
   let movedFocus = false;
   const previous = new Map([...track.children].map(node => [node.dataset.captionKey, node]));
   occurrences.forEach((caption, index) => {
     const key = `${caption.captionIndex}:${caption.clipIndex ?? 'audio'}`;
     const button = previous.get(key) || track.ownerDocument.createElement('button');
     previous.delete(key);
-    button.className = 'caption-block';
-    button.dataset.captionKey = key;
-    button.dataset.captionIndex = String(caption.captionIndex);
-    button.dataset.captionTime = String(caption.start);
-    setAttr(button, 'aria-label', 'shell.captionA11y', {index: caption.captionIndex + 1, seconds: (caption.start / speed).toFixed(1), caption: caption.text});
-    // Equal textContent assignments still replace Text children. Reuse only the
-    // canonical nonempty leaf; the setter keeps repairing all other shapes.
-    const child = button.firstChild;
-    if (!caption.text || !child || child.nodeType !== 3 || button.childNodes.length !== 1 || child.data !== caption.text)
-      button.textContent = caption.text;
-    button.style.left = `${caption.start / duration * 100}%`;
-    button.style.width = `${(caption.end - caption.start) / duration * 100}%`;
+    paintCaption(button, key, caption, duration, speed, locale);
     // Keep the pointer/keyboard target alive while a field commits on blur.
     if (track.children[index] !== button) {
       if (button === focused) movedFocus = true;

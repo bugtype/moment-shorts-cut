@@ -42,6 +42,42 @@ test('reordered and removed occurrences leave no stale buttons or row references
   assert.equal(track.children.length,0);
 });
 
+test('a one-line edit leaves unrelated caption attributes and styles untouched', () => {
+  const track = createTrack();
+  const captions = Array.from({length: 200}, (_, i) => ({
+    captionIndex:i, clipIndex:0, start:i, end:i + 1, text:`Line ${i}`,
+  }));
+  const render = (length = 200, speed = 1) => renderCaptionTrack(track, captions, length, speed);
+  render();
+  const writes = new Set();
+  track.children.forEach((button, index) => {
+    const monitor = {set(target, key, value) {
+      writes.add(index);
+      return Reflect.set(target, key, value);
+    }};
+    for (const name of ['dataset', 'attributes', 'style']) button[name] = new Proxy(button[name], monitor);
+    let className = button.className;
+    Object.defineProperty(button, 'className', {get:() => className, set(value) { writes.add(index); className = value; }});
+  });
+  render();
+  assert.equal(writes.size, 0);
+  captions[84].text = 'Edited';
+  render();
+  assert.deepEqual([...writes], [84]);
+  const button = track.children[84];
+  assert.equal(button.textContent, 'Edited');
+  assert.match(button.getAttribute('aria-label'), /Edited/);
+  writes.clear();
+  captions[84].start = 84.5;
+  render();
+  assert.deepEqual([...writes], [84]);
+  assert.equal(button.dataset.captionTime, '84.5');
+  assert.equal(button.style.width, '0.25%');
+  render(400, 2);
+  assert.equal(button.style.width, '0.125%');
+  assert.match(button.getAttribute('aria-label'), /42\.3/);
+});
+
 test('unchanged video/title markup does not remove its current interaction target',()=>{
   const track=createTrack();
   updateTimelineMarkup(track,'<button>A &amp; B</button>');

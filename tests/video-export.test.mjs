@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVideoExport } from '../dist/video-export.mjs';
 
-function fixture({ failClone = false, failRecorder = false } = {}) {
+function fixture({ failClone = false, failRecorder = false, onRelease } = {}) {
   const tracks = [], releases = [], recorders = [];
   const track = () => {
     const item = { stops: 0, stop() { this.stops++; } };
@@ -24,7 +24,7 @@ function fixture({ failClone = false, failRecorder = false } = {}) {
       recorders.push(recorder);
       return recorder;
     },
-    onRelease: () => releases.push(session.request),
+    onRelease: () => { releases.push(session.request); onRelease?.(); },
   });
   const audio = { getAudioTracks: () => [{ clone() {
     if (failClone) throw new Error('clone');
@@ -99,6 +99,52 @@ test('partial native capture failures retain acquired tracks for cleanup', () =>
     assert.ok(f.tracks.every(track => track.stops === 1));
     assert.equal(f.releases.length, 1);
   }
+});
+
+test('a rejected addTrack releases its orphaned clone as well as capture tracks', () => {
+  const f = fixture(), token = f.session.begin();
+  f.session.createSurface('9:16', 720);
+  const capture = f.session.canvas.captureStream;
+  const failure = new DOMException('Synthetic stream error', 'InvalidStateError');
+  f.session.canvas.captureStream = fps => ({...capture(fps), addTrack() { throw failure; }});
+  assert.throws(() => f.session.capture(token, {mime:'video/webm'}, 720, f.audio, {}), error => error === failure);
+  f.session.release(token);
+  assert.deepEqual(f.tracks.map(track => track.stops), [1, 1]);
+  assert.equal(f.recorders.length, 0);
+});
+
+test('a single failed track stop cannot strand the other tracks or the next export', () => {
+  const f = fixture(), token = f.session.begin();
+  f.session.createSurface('9:16', 720);
+  const old = f.session.capture(token, {mime:'video/webm'}, 720, f.audio, {});
+  f.tracks[0].stop = () => { throw new Error('Synthetic track stop failure'); };
+  assert.doesNotThrow(() => f.session.release(token));
+  assert.equal(f.tracks[1].stops, 1);
+  assert.equal(old.onstop, null);
+  assert.equal(f.session.recorder, null);
+  assert.equal(f.session.canvas, null);
+  assert.equal(f.releases.length, 1);
+});
+
+test('release notification can start a new capture without the old cleanup touching it', () => {
+  let fresh, next;
+  const f = fixture({onRelease() {
+    if (fresh) return;
+    next = f.session.begin({includeAudio:false});
+    f.session.createSurface('1:1', 720);
+    fresh = f.session.capture(next, {mime:'video/webm'}, 720, null, {});
+  }});
+  const token = f.session.begin();
+  f.session.createSurface('9:16', 720);
+  const old = f.session.capture(token, {mime:'video/webm'}, 720, f.audio, {});
+  f.session.release(token);
+  assert.equal(old.onstop, null);
+  assert.equal(f.session.recorder, fresh);
+  assert.equal(f.session.owns(next), true);
+  assert.equal(f.session.renderOptions.includeAudio, false);
+  assert.deepEqual(f.tracks.map(track => track.stops), [1, 1, 0]);
+  f.session.release(next);
+  assert.deepEqual(f.tracks.map(track => track.stops), [1, 1, 1]);
 });
 
 test('capture holds are idempotent, token-owned and resume only their paused recorder', () => {

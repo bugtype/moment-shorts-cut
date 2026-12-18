@@ -2,8 +2,8 @@ import { outputDimensions } from './core/aspect-ratio.mjs';
 
 // Owns export generations and native resources; preparation, playback and UI stay in the app.
 export function createVideoExport({ createCanvas, createRecorder, onRelease }) {
-    let request = 0, canvas = null, context = null, stream = null, recorder = null, pausedCapture = null;
-    let releaseContextListener = null;
+    let request = 0, canvas = null, context = null, recorder = null, pausedCapture = null;
+    let releaseContextListener = null, ownedTracks = [];
     let renderOptions = Object.freeze({ includeCaptions: true, includeAudio: true });
     const owns = token => token === request;
 
@@ -24,9 +24,16 @@ export function createVideoExport({ createCanvas, createRecorder, onRelease }) {
     function capture(token, type, quality, audioStream, { onError, onStop }) {
         // Seeking may yield after allocation; verify the surface before acquiring tracks.
         if (!context || context.isContextLost?.()) throw new Error('Video rendering context unavailable');
-        stream = canvas.captureStream(30);
-        if (renderOptions.includeAudio)
-            audioStream.getAudioTracks().forEach(track => stream.addTrack(track.clone()));
+        const stream = canvas.captureStream(30);
+        ownedTracks = [...stream.getTracks()];
+        if (renderOptions.includeAudio) {
+            for (const track of audioStream.getAudioTracks()) {
+                // The clone belongs to this export even if adding it to the stream fails.
+                const clone = track.clone();
+                ownedTracks.push(clone);
+                stream.addTrack(clone);
+            }
+        }
         const chunks = [], active = recorder = createRecorder(stream, {
             mimeType: type.mime,
             videoBitsPerSecond: quality === 1080 ? 8000000 : 4500000,
@@ -80,19 +87,22 @@ export function createVideoExport({ createCanvas, createRecorder, onRelease }) {
     function release(token) {
         if (!owns(token))
             return;
+        const active = recorder, tracks = ownedTracks, detach = releaseContextListener;
         ++request;
         renderOptions = Object.freeze({ includeCaptions: true, includeAudio: true });
-        releaseContextListener?.();
         releaseContextListener = null;
-        onRelease();
-        if (recorder)
-            recorder.ondataavailable = recorder.onerror = recorder.onstop = null;
-        stream?.getTracks().forEach(track => track.stop());
+        ownedTracks = [];
         recorder = null;
         pausedCapture = null;
-        stream = null;
         context = null;
         canvas = null;
+        // Retire this generation before notifying the app, which may start another.
+        if (active) active.ondataavailable = active.onerror = active.onstop = null;
+        try { detach?.(); } catch { /* Late listeners are already invalidated. */ }
+        for (const track of tracks) {
+            try { track.stop(); } catch { /* Attempt every owned track independently. */ }
+        }
+        onRelease();
     }
 
     return {

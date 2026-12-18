@@ -119,6 +119,24 @@ test('visible localized feedback updates in place, then expiration removes both 
  }finally{initLocale();}
 });
 
+test('a later save failure removes stale save confirmation without clearing unrelated feedback', async () => {
+ for(const dialog of [false,true]){
+  const f=await fixture();
+  if(dialog)f.open();
+  const notice=dialog?f.feedback():f.element('#toast');
+  f.run("toast(message('errors.savedNotice'))");
+  assert.ok(notice.textContent);
+  const previous=f.timers.at(-1);
+  f.run("saveStatus(message('errors.checkStorage'),false)");
+  assert.equal(notice.textContent,'');
+  assert.equal(notice.getAttribute('data-i18n'),null);
+  if(!dialog)assert.equal(notice.classList.contains('visible'),false);
+  f.run("toast('Keep this diagnostic');saveStatus(message('errors.mediaSave'),false)");
+  previous.callback();
+  assert.equal(notice.textContent,'Keep this diagnostic');
+ }
+});
+
 test('old global and local timer callbacks cannot hide or clear the other current route',async()=>{
  const f=await fixture(),global=f.element('#toast');
  f.run("toast('global before modal')");const oldGlobal=f.timers.at(-1);

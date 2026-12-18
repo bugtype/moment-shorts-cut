@@ -7,6 +7,7 @@ export function createShellPresentation({query: $, queryAll, document, modal,
     openDialog, downloadSettings, downloadGraphicsText, findTools, filesBlocked = () => false, canRelink = () => false, relink, setTimer, clearTimer,
     getCharacterShortcuts = () => true, setCharacterShortcuts = () => {}}) {
     let lastSaveStatus = '', toastTimer, toastGeneration = 0, fileDialogGeneration = 0, pendingImportClose;
+    let settingsNotice = 'shell.settingsNotice';
     function bindFileActions(trigger) {
         const generation = ++fileDialogGeneration;
         const importButton = $('#importProjectSettingsButton');
@@ -39,7 +40,7 @@ export function createShellPresentation({query: $, queryAll, document, modal,
     }
     function showProjectFiles() {
         if (filesBlocked()) return;
-        openDialog(message('shell.projectFiles'), `<div class="notice">${text('shell.settingsNotice')}</div><div class="panel-actions"><button class="button" id="downloadGraphicsTextButton">${text('shell.graphicsText')}</button>${canRelink() ? `<button class="button" id="relinkSessionMedia">${text('shell.sessionMediaTitle')}</button>` : ''}</div>`, `<div class="modal-foot project-file-actions"><button class="button" id="importProjectSettingsButton">${text('shell.importSettings')}</button><button class="button primary" id="downloadProjectSettingsButton">${text('shell.saveSettings')}</button></div>`);
+        openDialog(message('shell.projectFiles'), `<div class="notice"><span id="projectSettingsNotice">${text(settingsNotice)}</span></div><div class="panel-actions"><button class="button" id="downloadGraphicsTextButton">${text('shell.graphicsText')}</button>${canRelink() ? `<button class="button" id="relinkSessionMedia">${text('shell.sessionMediaTitle')}</button>` : ''}</div>`, `<div class="modal-foot project-file-actions"><button class="button" id="importProjectSettingsButton">${text('shell.importSettings')}</button><button class="button primary" id="downloadProjectSettingsButton" aria-describedby="projectSettingsNotice">${text('shell.saveSettings')}</button></div>`);
         bindFileActions($('#projectFilesButton'));
         const graphicsButton = $('#downloadGraphicsTextButton');
         const owner = fileDialogGeneration;
@@ -108,12 +109,26 @@ export function createShellPresentation({query: $, queryAll, document, modal,
     }
     function saveStatus(text, ok = true) {
         const status = $('#saveStatus');
+        if (!ok || text?.messageKey === 'errors.saving') {
+            // A five-second success toast may outlive the very next edit.
+            for (const node of [$('#toast'), $('#modalFeedback')]) {
+                if (node?.getAttribute('data-i18n') !== 'errors.savedNotice') continue;
+                node.classList.remove('visible');
+                clearFeedback(node);
+            }
+        }
         // Scheduling another edit is not evidence that storage recovered.
         if (text?.messageKey === 'errors.saving' && status.getAttribute('data-save-failed')) return;
         const key = JSON.stringify(text) + ok;
         if (lastSaveStatus === key)
             return;
         lastSaveStatus = key;
+        const backup = !ok && ['errors.checkStorage', 'errors.mediaSave'].includes(text?.messageKey);
+        const files = $('#projectFilesButton');
+        if (backup) files?.setAttribute('aria-describedby', 'saveStatusText');
+        else files?.removeAttribute('aria-describedby');
+        settingsNotice = backup ? 'shell.settingsBackupNotice' : 'shell.settingsNotice';
+        if (modal.open) setText($('#projectSettingsNotice'), settingsNotice);
         if (ok) status.removeAttribute('data-save-failed');
         else status.setAttribute('data-save-failed', 'true');
         status.innerHTML = `<i style="background:${ok ? '#93a88d' : '#dd9c70'}"></i> <span id="saveStatusText">${esc(formatError(text))}</span>`;

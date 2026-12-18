@@ -54,6 +54,10 @@
   color:var(--action);
   font-weight:600
 }
+#projectFilesButton[aria-describedby="saveStatusText"] {
+  color:var(--action);
+  background:#fff0eb
+}
 @media(max-width:1200px) {
   body:not(.restore-failed) .topbar:has(#saveStatus[data-save-failed]) {
     position:relative;

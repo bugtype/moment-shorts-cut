@@ -66,7 +66,7 @@ test('an autosave failure stays visible through queued edits and locale changes 
   f.run("edit(() => state.name = 'Latest')");
   assert.equal(label.getAttribute('data-i18n'), 'errors.checkStorage');
   f.run("setLocale('en', {persist:false})");
-  assert.equal(label.textContent, 'Check browser storage');
+  assert.equal(label.textContent, 'Not saved · Check storage');
   assert.equal(f.writes.length, 0);
   assert.equal(f.leaves().prevented, true);
   f.fail(false);
@@ -75,6 +75,30 @@ test('an autosave failure stays visible through queued edits and locale changes 
   assert.equal(label.getAttribute('data-i18n'), 'errors.saved');
   assert.equal(JSON.parse(f.writes.at(-1)[1]).name, 'Latest');
   assert.equal(f.leaves().prevented, false);
+});
+
+test('a failed browser save guides a file backup and clears the prompt only after recovery', async () => {
+  const f=await appFixture(), downloads=[];
+  f.context.capture=(blob,name)=>downloads.push({blob,name});
+  f.run("download=capture;edit(() => state.name='Export this edit')");
+  f.fail();
+  await f.run('saveProject(true)');
+  const trigger=f.element('#projectFilesButton');
+  assert.equal(trigger.getAttribute('aria-describedby'),'saveStatusText');
+  assert.match(f.element('#toast').textContent,/프로젝트 파일.*편집 설정 저장/);
+  trigger.onclick();
+  assert.match(f.element('#modal').innerHTML,/shell\.settingsBackupNotice/);
+  assert.equal(downloads.length,0,'the user chooses when to download');
+  f.element('#downloadProjectSettingsButton').onclick();
+  assert.equal(downloads.length,1);
+  assert.equal(JSON.parse(await downloads[0].blob.text()).project.name,'Export this edit');
+  assert.equal(f.leaves().prevented,true,'a backup does not repair local storage');
+  assert.equal(f.writes.length,0);
+  f.fail(false);
+  await f.run('saveProject()');
+  assert.equal(trigger.getAttribute('aria-describedby'),null);
+  assert.equal(f.element('#projectSettingsNotice').getAttribute('data-i18n'),'shell.settingsNotice');
+  assert.equal(f.leaves().prevented,false);
 });
 
 test('actual Undo to confirmed state clears metadata warning and Redo restores it', async () => {

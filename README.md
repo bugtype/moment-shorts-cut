@@ -724,7 +724,7 @@ subtitle track inside MP4/WebM. CLI/MCP `render.plan` has no new toggle and rema
 <details>
 <summary>Storage, pending imports and transcription conflicts</summary>
 
-If autosave fails, a warning stays in the header even on narrow screens. Keep the tab open, back up your edits with **Project files → Save settings**, check storage space or permissions, then try **Save** again.
+If autosave fails, the header shows a warning and highlights the **Project files** folder even on narrow screens. Keep the tab open, back up your edits with **Project files → Save settings** and keep the original video and audio separately. If the warning remains, check storage space or permissions and try **Save** again.
 
 **Storage:** media is stored in IndexedDB and editing state in localStorage. They are written separately; a failed save can leave them out of sync. Storage belongs to the current browser and origin; changing the host or port opens a different storage area. Clearing browser data, private browsing, or storage exhaustion can lose work. There is no cloud sync or remote backup.
 

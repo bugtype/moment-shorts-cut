@@ -53,7 +53,7 @@ Select **English** in the language selector. The steps below use English interfa
 4. **Audio:** add an audio file or record narration with microphone permission. Adjust its start time and volume alongside the original audio.
 5. **Export:** choose an available MP4/WebM format and 720p or 1080p. **Keep the tab visible until export finishes**, then play the downloaded file to check the result.
 
-The header folder icon opens **Project files**, including on compact screens. **Guide** also provides settings import/save.
+Use **Save** in the header to save in this browser, even on narrow screens. The folder opens **Project files** and the question mark opens **Guide**. Both let you import or download a settings file.
 
 **Guide → Find a tool** searches ten fixed destinations using Korean, English or
 Simplified Chinese keywords—not your authored content. Choose a result to reveal

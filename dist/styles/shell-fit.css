@@ -29,9 +29,24 @@
   .locale-select { max-width:88px; padding:5px 2px }
 }
 
-/* File backups remain reachable when compact headers hide browser Save/Help. */
+/* Keep browser Save, file backups and Guide on the same row on phones.
+   Yield decorative icons before shrinking the editable project name. */
 #projectFilesButton { width:38px; height:38px; flex-shrink:0 }
 .project-file-actions { flex-wrap:wrap }
+@media(max-width:540px) {
+  .topbar { padding:0 8px; gap:6px }
+  .header-actions { gap:3px }
+  .header-actions .button { min-width:42px; min-height:38px; padding:0 7px; font-size:11px }
+  .header-actions .button .icon { display:none }
+  .locale-select { height:38px; font-size:11px }
+}
+@media(max-width:380px) {
+  .topbar { padding:0 6px; gap:4px }
+  .brand-mark { width:24px; height:26px; border-radius:7px }
+  .header-actions { gap:2px }
+  .header-actions .icon-button,#projectFilesButton { width:32px }
+  .header-actions .button { min-width:38px; padding:0 5px }
+}
 
 /* Exact arbitrary rates remain available in the tooltip without widening playback. */
 #speed { width:76px; max-width:76px; min-width:0; text-overflow:ellipsis }

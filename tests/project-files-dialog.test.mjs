@@ -102,10 +102,16 @@ test('valid recovered settings can still be backed up, invalid recovery cannot d
     f.element('#projectFilesButton').onclick();assert.equal(f.element('#modal').open,true);f.element('#downloadProjectSettingsButton').onclick();assert.equal(downloads,valid?1:0);
   }
 });
-test('project file entry has three locales and remains outside compact Save/Help hiding selectors',()=>{
+test('compact headers retain named Guide, Project files, Save and Export controls',()=>{
   const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
   const button=html.match(/<button[^>]*id="projectFilesButton"[^>]*>/)?.[0];assert.ok(button);assert.match(button,/aria-haspopup="dialog"/);assert.doesNotMatch(button,/subtle/);
-  const css=fs.readFileSync(new URL('../dist/styles/responsive.css',import.meta.url),'utf8');assert.match(css,/\.header-actions \.subtle,\.avatar,#helpButton\s*\{\s*display:none/);assert.doesNotMatch(css,/#projectFilesButton/);
+  const css=fs.readFileSync(new URL('../dist/styles/responsive.css',import.meta.url),'utf8');
+  assert.doesNotMatch(css,/(?:\.header-actions \.subtle|#(?:help|save|export|projectFiles)Button)[^{}]*\{\s*display:none/);
+  for(const key of ['save','export']) {
+    const control=html.match(new RegExp('<button[^>]*id="'+key+'Button"[^>]*>(.*?)</button>'))[1];
+    assert.ok(control.includes('data-i18n="shell.'+key+'"'));
+  }
+  assert.match(html,/<button[^>]*id="helpButton"[^>]*data-i18n-aria-label="shell.help"/);
   for(const [locale,label] of [['ko','프로젝트 파일'],['en','Project files'],['zh-CN','项目文件']])assert.equal(translateFor(locale,'shell.projectFiles'),label);
 });
 

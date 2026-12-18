@@ -190,6 +190,14 @@ for (const kind of ['audio', 'video']) {
   });
 }
 
+test('a rejected stored audio URL cancels the timer and keeps the settings recoverable', async () => {
+  const original = {...createDemoProject(), audioName:'original.wav'};
+  const f = fixture(original, {audio:{name:original.audioName, duration:5}}), restored = f.session();
+  Object.defineProperty(restored.audio, 'src', {set() { throw new DOMException('Synthetic failure', 'InvalidStateError'); }});
+  await restored.persistence.restore();
+  await assertProtected(f, restored, original);
+});
+
 test('all required identities are checked before either source is attached', async () => {
   const original = { ...videoProject(), audioName: 'original.wav' };
   const f = fixture(original, {

@@ -83,6 +83,24 @@ function fixture(withAudio = true) {
 }
 const candidate = {name:'replacement.wav', size:100};
 
+test('a throwing probe src setter leaves no timer or late error handler and preserves the old track', async () => {
+    const f = fixture(), before = f.snapshot(), probe = nativeAudio();
+    Object.defineProperty(probe.element, 'src', {set() { throw new DOMException('Synthetic failure', 'InvalidStateError'); }});
+    const loader = createMediaLoader(f.app, {
+        createObjectURL: () => 'blob:failed-probe',
+        revokeObjectURL: value => f.revoked.push(value),
+        createAudio: () => probe.element,
+    });
+    await loader.loadAudio(candidate);
+    assert.equal(probe.listenerCount(), 0);
+    assert.equal(f.app.loadingMedia, false);
+    assert.equal(f.snapshot(), before);
+    assert.equal(f.sources.audioFile, f.oldFile);
+    assert.deepEqual(f.writes, []);
+    assert.deepEqual(f.revoked, ['blob:failed-probe']);
+    f.empty();
+});
+
 test('audio adoption waits for the actual source so first explicit playback starts at zero', async () => {
     for (const withAudio of [false, true]) {
         const f = fixture(withAudio), before = f.snapshot();

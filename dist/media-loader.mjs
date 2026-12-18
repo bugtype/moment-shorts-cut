@@ -121,9 +121,7 @@ export function createMediaLoader(app, {
         try {
             nextURL = createObjectURL(file);
             probe = createAudio();
-            const loaded = app.sources.waitForMedia(probe, 'loadedmetadata', msg('errors.audioFormat'));
-            probe.src = nextURL;
-            await loaded;
+            await app.sources.waitForMedia(probe, 'loadedmetadata', msg('errors.audioFormat'), nextURL);
             if (app.recoveryBlocked() || (recording && app.audioRecording.current !== recording))
                 return;
             // Match normal restore without rejecting indefinite-duration recordings.

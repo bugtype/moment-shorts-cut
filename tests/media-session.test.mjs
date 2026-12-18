@@ -91,6 +91,22 @@ test('media readiness clears listeners on success, error and timeout', async () 
   }
 });
 
+test('a throwing video source assignment removes readiness listeners and its timer immediately', async () => {
+  const f = mediaFixture();
+  Object.defineProperty(f.video, 'src', {configurable:true, set() {
+    throw new DOMException('Synthetic source failure', 'InvalidStateError');
+  }});
+  await assert.rejects(f.sources.setVideoFile({name:'invalid.mp4'}));
+  assert.equal(f.video.events.size, 0);
+  assert.deepEqual(f.log, [['clear', 1]]);
+  delete f.video.src;
+  const retry = f.sources.setVideoFile({name:'valid.mp4'});
+  f.video.events.get('loadeddata')();
+  await retry;
+  assert.equal(f.sources.thumbnail, 'thumbnail');
+  assert.equal(f.video.events.size, 0);
+});
+
 test('video replacement retains thumbnail creation and explicit reset releases both URLs', async () => {
   const f = mediaFixture();
   f.sources.sourceURL = 'blob:old';

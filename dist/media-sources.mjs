@@ -18,7 +18,7 @@ export function createMediaSources({ video, audio }, {
         videoFile: null, audioFile: null, sourceURL: '', audioURL: '', thumbnail: '',
         waitForMedia, setVideoFile, restore, reset,
     };
-    function waitForMedia(element, event, message) {
+    function waitForMedia(element, event, message, sourceURL) {
         return new Promise((resolve, reject) => {
             const cleanup = () => {
                 clearTimer(timer);
@@ -36,17 +36,20 @@ export function createMediaSources({ video, audio }, {
                 cleanup();
                 reject(new LocalizedError(msg('errors.fileTimeout')));
             }, 20000);
-            element.addEventListener(event, loaded, { once: true });
-            element.addEventListener('error', failed, { once: true });
+            // Register before assignment so even an immediate event is observed.
+            // A rejected assignment must settle this waiter and remove its timeout.
+            try {
+                element.addEventListener(event, loaded, { once: true });
+                element.addEventListener('error', failed, { once: true });
+                if (sourceURL !== undefined) element.src = sourceURL;
+            } catch { failed(); }
         });
     }
     async function setVideoFile(file) {
         if (sources.sourceURL)
             revokeURL(sources.sourceURL);
         sources.sourceURL = createURL(file);
-        const loaded = waitForMedia(video, 'loadeddata', msg('errors.videoFormat'));
-        video.src = sources.sourceURL;
-        await loaded;
+        await waitForMedia(video, 'loadeddata', msg('errors.videoFormat'), sources.sourceURL);
         if (!Number.isFinite(video.duration) || video.duration <= 0)
             throw new LocalizedError(msg('errors.videoDurationRead'));
         if (missingVideoTrack(video))
@@ -97,9 +100,7 @@ export function createMediaSources({ video, audio }, {
             const message = msg('errors.storedAudioOpen');
             stage(message);
             sources.audioURL = createURL(sources.audioFile);
-            const loaded = sources.waitForMedia(audio, 'loadeddata', message);
-            audio.src = sources.audioURL;
-            await loaded;
+            await sources.waitForMedia(audio, 'loadeddata', message, sources.audioURL);
             if (!(audio.duration > 0))
                 throw new Error('Invalid audio duration');
         }

@@ -258,6 +258,9 @@ test('preview serves modules with correct MIME types and never serves repository
   assert.match(pageHtml, /<div class="transport-panel">\s*<div class="player-bar">[\s\S]*?<section class="timeline" id="timeline">[\s\S]*?<\/section>\s*<\/div>/);
   assert.match(compactShell, /\.editor-area:has\(\.timeline\.collapsed\) \{\s*display:grid;[^}]*grid-template-columns:/);
   assert.match(compactShell, /\.editor-area:has\(\.timeline\.collapsed\) \.transport-panel \{[^}]*container:editor \/ inline-size/);
+  assert.match(compactShell, /\.workspace:has\(\.timeline\.collapsed\) \.library-panel \{[^}]*width:var\(--transport-width\)/);
+  assert.match(compactShell, /\.template-grid \{[^}]*repeat\(auto-fill/);
+  assert.match(compactShell, /\.template-preview-button \{[^}]*max-width:var\(--template-width\)/);
   assert.match(compactShell, /@container editor \(max-width:380px\) \{[^@]*\.timeline-tools \.text-button \{[^}]*white-space:nowrap/);
   assert.match(compactShell, /\.player-bar \.cut-seek-group \{\s*order:10;\s*flex:1 0 100%/);
   // Short portrait phones cap the stage so the player stays above the fixed rail.

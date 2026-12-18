@@ -265,12 +265,20 @@
 }
 
 /* A 320px-high landscape viewport has only 196px between the header and
-   rail. Use the full height for the preview and size the controls against
-   their own column. Expanding the timeline still gives it the full width. */
-@media (min-width:480px) and (max-height:440px) and (orientation:landscape) {
+   rail. Share one column between the transport and the open tool, keeping
+   the preview visible. Expanding the timeline still gives it the full width. */
+@media (min-width:480px) and (max-height:560px) and (orientation:landscape) {
+  .workspace {
+    --transport-width:clamp(320px,52%,600px)
+  }
+  .workspace:has(.timeline.collapsed) .library-panel {
+    left:auto;
+    width:var(--transport-width);
+    border-left:1px solid var(--line)
+  }
   .editor-area:has(.timeline.collapsed) {
     display:grid;
-    grid-template-columns:minmax(0,1fr) clamp(320px,52%,600px);
+    grid-template-columns:minmax(0,1fr) var(--transport-width);
     height:calc(100dvh - 66px - 58px - env(safe-area-inset-bottom));
     min-height:153px
   }
@@ -303,6 +311,34 @@
     .stage-bottom>span {
       display:none
     }
+  }
+}
+
+/* Leave space for the template name below each 9:16 thumbnail, even when
+   the full-width timeline is open behind the sheet. */
+@media (max-height:560px) and (orientation:landscape) {
+  .template-grid {
+    --template-width:clamp(48px,calc((100dvh - 216px - env(safe-area-inset-bottom)) * .5625),130px);
+    grid-template-columns:repeat(auto-fill,minmax(max(84px,var(--template-width)),1fr));
+    gap:14px 10px
+  }
+  .template-preview-button {
+    max-width:var(--template-width);
+    margin-inline:auto
+  }
+  .preview-play {
+    top:auto;
+    bottom:4px;
+    right:4px;
+    width:15px;
+    height:15px
+  }
+  .template-card-meta {
+    margin-top:4px
+  }
+  .template-name {
+    font-size:11px;
+    overflow-wrap:anywhere
   }
 }
 

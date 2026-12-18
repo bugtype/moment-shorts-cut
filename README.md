@@ -671,14 +671,17 @@ source-volume and added-audio-volume settings. Set **both volumes to 0** for a
 silent mix. Preview mute stays as selected through export, cancel and retry, but
 is session-only (reload defaults to unmuted), not a saved project field.
 
-**Drawing failure during playback:** a frame-loop rendering exception stops the
-current preview, or cancels its export and releases the owned recording tracks
-without offering a partial video. Retry explicitly with Play or Export after the
-cause is resolved; failed frames are not retried automatically. Layer drawing
-unwinds its saved clip/filter/opacity/transform scopes before propagating an
-error, so a later draw on the same context does not inherit them. This does not
-roll back painted pixels or recover a lost GPU context. Coverage uses injected
-Canvas failures and mocked recording, not native failure-rate or codec tests.
+**Playback errors**
+
+If seeking to a cut, syncing audio, drawing a frame or scheduling the next frame
+fails, Moment stops the preview or cancels the export and releases its recording
+tracks. It offers no partial video. Once the cause is resolved, select Play or
+Export to try again. Each layer restores its clipping, filters, opacity and
+transforms before propagating an error, so a later draw on the same context
+does not inherit them. This does not
+roll back painted pixels or recover a lost GPU context. Tests simulate media,
+Canvas and scheduling failures with a mock recorder. They do not measure native
+failure rates or verify codecs.
 
 ### Recording options
 

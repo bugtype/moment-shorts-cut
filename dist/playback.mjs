@@ -289,11 +289,23 @@ export function createPlayback(app, {
         app.frameHandle = 0;
         if (!app.playing)
             return;
+        const request = app.playRequest, state = app.state, exporting = app.exporting,
+            exportRequest = app.videoExport?.request, recorder = app.videoExport?.recorder;
+        const owns = () => request === app.playRequest && state === app.state && exporting === app.exporting &&
+            (!exporting || (exportRequest === app.videoExport?.request && recorder === app.videoExport?.recorder));
+        // A failed seek, audio sync, paint or frame request must not strand a
+        // recorder. A synchronous cancellation or replacement owns its own loop.
+        try { advanceFrame(now, state, owns); }
+        catch {
+            if (owns()) stopAndReportPlaybackError();
+        }
+    }
+
+    function advanceFrame(now, state, owns) {
         // Check remaining pre-speed overlap before a delayed frame can skip short audio.
         if (stopForAudioError()) return;
         if (!app.mediaReady()) { app.pause(); if (app.exporting) app.stopExport(true); return; }
-        const state = app.state, current = app.current;
-        const old = app.locate(current);
+        const old = app.locate(app.current);
         if (state.kind === 'video') {
             if (!app.video.seeking) {
                 const clip = state.clips[old.index];
@@ -331,19 +343,11 @@ export function createPlayback(app, {
         else
             syncAudio();
         app.updateTime(false);
+        if (!owns()) return;
         const frameInterval = 1000 / 30, elapsed = now - app.lastDrawTime;
         if ((state.kind === 'demo' || !app.video.seeking) && (elapsed >= frameInterval - .1 || app.current >= app.duration())) {
-            const request = app.playRequest, exporting = app.exporting,
-                exportRequest = app.videoExport?.request, recorder = app.videoExport?.recorder;
-            try { app.draw(); }
-            catch {
-                // A failed frame cannot leave a live recorder without a frame loop.
-                // Rendering can reenter; never cancel a newer preview or export.
-                if (request === app.playRequest && state === app.state && exporting === app.exporting &&
-                    (!exporting || (exportRequest === app.videoExport?.request && recorder === app.videoExport?.recorder)))
-                    stopAndReportPlaybackError();
-                return;
-            }
+            app.draw();
+            if (!owns()) return;
             // Keep the cadence's remainder instead of losing it on every display refresh.
             app.lastDrawTime = Number.isFinite(app.lastDrawTime) ? app.lastDrawTime + Math.floor((elapsed + .1) / frameInterval) * frameInterval : now;
         }

@@ -141,6 +141,16 @@ test('a lost text raster aborts an otherwise healthy export instead of publishin
   vm.runInContext('stopExport(true)', f.context);
 });
 
+test('a paint that synchronously pauses playback does not leave a stray frame scheduled', async () => {
+  const f = await fixture();
+  await vm.runInContext('play()', f.context);
+  vm.runInContext('composition.draw = () => pause()', f.context);
+  frame(f);
+  assert.equal(f.evaluate('playing'), false);
+  assert.equal(f.evaluate('frameHandle'), 0);
+  assert.equal(f.pendingFrames.size, 0);
+});
+
 test('a replaced playback owner is not stopped or deprived of its new frame by an old paint failure',async()=>{
   for(const changeProject of [false,true]) {
     const f=await fixture();await vm.runInContext('play()',f.context);

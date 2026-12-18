@@ -106,6 +106,43 @@ for (const failure of ['seek', 'play', 'frame']) {
 }
 
 for (const exporting of [false, true]) {
+  for (const failure of ['seek', 'play', 'schedule']) {
+    test(`a synchronous ${failure} failure during a frame stops ${exporting ? 'export' : 'preview'} and permits retry`, async () => {
+      const f = await fixture(2), before = snapshot(f), audio = f.element('#sourceAudio');
+      const start = () => exporting ? startExport(f) : vm.runInContext('play()', f.context);
+      await start();
+      const recorder = f.recorders.at(-1), request = f.context.requestAnimationFrame;
+      let failed = false, time = 0;
+      const fail = () => { failed = true; throw new DOMException('Synthetic frame failure', 'InvalidStateError'); };
+      if (failure === 'seek') Object.defineProperty(audio, 'currentTime', {
+        get: () => time, set(value) { if (!failed) fail(); time = value; },
+      });
+      if (failure === 'play') audio.play = fail;
+      if (failure === 'schedule') f.context.requestAnimationFrame = fail;
+      const handle = f.evaluate('frameHandle'), frame = f.pendingFrames.get(handle);
+      f.pendingFrames.delete(handle);
+      assert.doesNotThrow(() => frame(f.evaluate('lastTick') + 2500));
+      assert.equal(failed, true);
+      assert.equal(f.evaluate('playing || exporting'), false);
+      assert.equal(f.evaluate('frameHandle'), 0);
+      assert.equal(audio.paused, true);
+      assert.equal(f.pendingFrames.size, 0);
+      assert.equal(f.element('#toast').getAttribute('data-i18n'), 'shell.playError');
+      assert.deepEqual(snapshot(f), before);
+      if (exporting) {
+        assert.equal(recorder.stops, 1);
+        assert.ok(recorder.stream.getTracks().every(track => track.stops === 1));
+        assert.equal(f.sourceTrack.stops, 0);
+        assert.equal(f.downloads.length, 0);
+      }
+      f.context.requestAnimationFrame = request;
+      audio.play = async () => { audio.paused = false; };
+      await start();
+      assert.equal(f.pendingFrames.size, 1);
+      vm.runInContext(exporting ? 'stopExport(true)' : 'pause()', f.context);
+    });
+  }
+
   for (const offset of [0, 2]) {
     test(`added-audio rejection at offset ${offset} stops ${exporting ? 'export without publishing' : 'preview'}`, async () => {
       const f = await fixture(offset), before = snapshot(f);

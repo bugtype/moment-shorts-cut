@@ -84,6 +84,34 @@ async function failNextCut(f) {
   return () => reject(new Error('Native cut playback failed'));
 }
 
+test('a failed native seek at a preview cut stops the old loop and a retry starts on the next clip', async () => {
+  const f = await fixture(), before = projectSnapshot(f);
+  await vm.runInContext('play()', f.context);
+  let time = 6, rejected = false;
+  Object.defineProperty(f.element('#sourceVideo'), 'currentTime', {
+    get: () => time, set(value) {
+      if (!rejected && value === 0) {
+        rejected = true;
+        throw new DOMException('Synthetic cut seek failure', 'InvalidStateError');
+      }
+      time = value;
+    },
+  });
+  const handle = f.evaluate('frameHandle'), frame = f.pendingFrames.get(handle);
+  f.pendingFrames.delete(handle);
+  time = 12;
+  assert.doesNotThrow(() => frame(performance.now()));
+  assert.equal(rejected, true);
+  assert.equal(f.evaluate('playing'), false);
+  assert.equal(f.evaluate('current'), 6);
+  assert.equal(f.pendingFrames.size, 0);
+  assert.deepEqual(projectSnapshot(f), before);
+  await vm.runInContext('play()', f.context);
+  assert.equal(time, 0);
+  assert.equal(f.pendingFrames.size, 1);
+  vm.runInContext('pause()', f.context);
+});
+
 for (const exporting of [false, true]) {
   test(`current cut playback failure stops ${exporting ? 'export without a file' : 'preview'} and allows retry`, async () => {
     const f = await fixture(), before = projectSnapshot(f);

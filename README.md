@@ -733,7 +733,12 @@ If autosave fails, the header shows a warning and highlights the **Project files
 
 **Checking saved originals** — On localhost or HTTPS with Web Crypto, the editor reads each file in 4 MiB chunks and stores a content fingerprint with the browser settings. The first save and reopening can take longer for large files. A mismatch blocks automatic attachment of both tracks and keeps readable settings available for backup. The fingerprint stays out of project JSON. Older saves without a fingerprint use the existing name and playback checks until you save again. Check the originals before saving an older project.
 
-**Use one editor tab/window per browser profile and origin.** Tabs share the saved project; another tab’s **Save** or autosave can overwrite earlier saved edits, even if both tabs show “Saved”. Before closing extra tabs, use **Project files → Save settings** to download each wanted tab’s current settings to a separate JSON file. Keep the original media separately: JSON contains no media, and closing tabs does not recover earlier overwrites.
+**Use one editor tab per browser profile and origin.** Tabs share a single saved project. When Moment detects that another tab changed or deleted the browser copy, it pauses autosave in this tab and keeps your edits open.
+
+- To keep both versions, choose **Project files → Save settings** in each tab you need. Keep the original media separately. The JSON contains only settings.
+- To replace the browser copy with this tab’s settings and media, choose **Save → Overwrite**. This resumes autosave. Canceling leaves it paused.
+
+Changes can still race before the browser delivers the notification. There is no automatic merge or recovery of a previous overwrite.
 
 **Failed save after replacing, removing or resetting media** — Once storage is writable again, click **Save** to retry, even when no files remain attached. Background autosave does not retry a failed media write. The editor treats a replacement as unsaved until both the media and its settings have been saved, even if the file name and settings look unchanged. Browsers may skip the exit warning. Retrying cannot restore removed files or repair failed startup recovery.
 

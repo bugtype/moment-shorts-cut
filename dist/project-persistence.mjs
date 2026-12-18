@@ -3,22 +3,36 @@ import { createDemoProject, readProjectDocument } from './core/project.mjs';
 import { identifyMedia, takeLocalMedia, withLocalMedia } from './media-identity.mjs';
 
 // Session-only guard: failed restores must never overwrite the stored project/media.
-export function createProjectPersistence({ store, sources, getProject, replaceProject, saveStatus, toast, pause }, {
+export function createProjectPersistence({ store, sources, getProject, replaceProject, saveStatus, toast, pause, confirmOverwrite }, {
     readSettings = key => localStorage.getItem(key),
     writeSettings = (key, value) => localStorage.setItem(key, value),
     setTimer = (callback, delay) => setTimeout(callback, delay),
     clearTimer = timer => clearTimeout(timer),
 } = {}) {
     let restoreNotice = msg('errors.restoring'), savedSettings, savedVideo, savedAudio, pendingMediaWrite = false;
-    let mediaReference = null;
+    const settingsKey = 'moment-state-v1';
+    let mediaReference = null, browserSettings = null, saveRevision = 0, conflict = false;
     const persistence = {
         restorePhase: 'restoring',
         get restoreMessage() { return formatError(restoreNotice); },
         get mediaReference() { return mediaReference; },
         set restoreMessage(value) { restoreNotice = value; },
         recoveryValid: false, recoveryBaseline: '', saveTimer: undefined, pendingSave: Promise.resolve(),
-        recoveryBlocked, settingsUnavailable, hasUnsavedChanges, scheduleSave, saveProject, persistMedia, restore,
+        recoveryBlocked, settingsUnavailable, hasUnsavedChanges, scheduleSave, saveProject, persistMedia, restore, storageChanged,
     };
+    function storageChanged(key) {
+        if ((key !== null && key !== settingsKey) || persistence.restorePhase === 'failed') return;
+        // Events can arrive late. Compare the live record, never adopt another tab's project.
+        let latest;
+        try { latest = readSettings(settingsKey); } catch { /* Pause until it is readable. */ }
+        if (latest === browserSettings) return;
+        browserSettings = latest;
+        saveRevision++;
+        conflict = true;
+        clearTimer(persistence.saveTimer);
+        store.invalidateMedia?.();
+        if (persistence.restorePhase === 'ready') saveStatus(msg('errors.saveConflict'), false);
+    }
     function recoveryBlocked(show = true) {
         if (persistence.restorePhase === 'ready')
             return false;
@@ -46,13 +60,13 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         if (persistence.restorePhase === 'failed')
             return JSON.stringify(getProject()) !== persistence.recoveryBaseline;
         return persistence.restorePhase === 'ready' &&
-            (pendingMediaWrite || changedFile(savedVideo, sources.videoFile) || changedFile(savedAudio, sources.audioFile) ||
+            (conflict || pendingMediaWrite || changedFile(savedVideo, sources.videoFile) || changedFile(savedAudio, sources.audioFile) ||
                 JSON.stringify(getProject()) !== savedSettings ||
                 store.hasStoredMedia?.(sources.videoFile, sources.audioFile) === false);
     }
     function scheduleSave() {
         clearTimer(persistence.saveTimer);
-        if (recoveryBlocked(false))
+        if (conflict || recoveryBlocked(false))
             return;
         saveStatus(msg('errors.saving'));
         persistence.saveTimer = setTimer(() => saveProject(), 500);
@@ -61,6 +75,21 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         clearTimer(persistence.saveTimer);
         if (recoveryBlocked(show))
             return;
+        const revision = saveRevision;
+        if (conflict) {
+            if (!show) return;
+            const settings = JSON.stringify(getProject()), {videoFile, audioFile} = sources;
+            return confirmOverwrite?.(() => {
+                storageChanged(settingsKey);
+                if (browserSettings === undefined) return toast(msg('errors.storageBlocked'));
+                if (!conflict || revision !== saveRevision || settings !== JSON.stringify(getProject()) ||
+                    videoFile !== sources.videoFile || audioFile !== sources.audioFile)
+                    return toast(msg('errors.overwriteStale'));
+                conflict = false;
+                pendingMediaWrite = true;
+                return saveProject(true);
+            });
+        }
         try {
             if (show && (sources.videoFile || sources.audioFile || pendingMediaWrite))
                 persistMedia();
@@ -72,18 +101,20 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
                 ({ videoFile, audioFile } = sources);
                 try {
                     await saving;
-                    if (recoveryBlocked(show)) return;
+                    if (revision !== saveRevision || recoveryBlocked(show)) return;
                     if (current()) files = await identifyMedia(videoFile, audioFile);
                 } catch (error) {
                     // The queue can recover from a failed write with a newer selection.
                     if (current()) throw error;
                 }
-                if (recoveryBlocked(show))
+                if (revision !== saveRevision || recoveryBlocked(show))
                     return;
             } while (!current());
             const project = getProject(), settings = JSON.stringify(project);
             const local = withLocalMedia(project, files);
-            writeSettings('moment-state-v1', local === project ? settings : JSON.stringify(local));
+            const raw = local === project ? settings : JSON.stringify(local);
+            writeSettings(settingsKey, raw);
+            browserSettings = raw;
             // Remember the exact successful write, not a later in-memory edit.
             rememberSave(settings, videoFile, audioFile);
             // Keep metadata autosave, but never repopulate invalidated media implicitly.
@@ -98,7 +129,7 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
                 toast(msg('errors.savedNotice'));
         }
         catch (e) {
-            if (recoveryBlocked(show))
+            if (revision !== saveRevision || recoveryBlocked(show))
                 return;
             saveStatus(msg('errors.checkStorage'), false);
             if (show)
@@ -106,7 +137,7 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         }
     }
     function persistMedia() {
-        if (recoveryBlocked(false))
+        if (conflict || recoveryBlocked(false))
             return;
         // A requested deletion still needs a retry when no files remain attached.
         pendingMediaWrite = true;
@@ -114,11 +145,13 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         saving.then(() => {
             if (persistence.pendingSave === saving) pendingMediaWrite = false;
         }, () => {
-            if (persistence.pendingSave === saving && !recoveryBlocked(false))
+            if (persistence.pendingSave === saving && !conflict && !recoveryBlocked(false))
                 saveStatus(msg('errors.mediaSave'), false);
         });
     }
     async function restore() {
+        saveRevision++;
+        conflict = false;
         persistence.restorePhase = 'restoring';
         persistence.restoreMessage = msg('errors.restoring');
         persistence.recoveryValid = false;
@@ -126,7 +159,7 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         clearTimer(persistence.saveTimer);
         let recovered = null, cause = msg('errors.restoreFailed');
         try {
-            const raw = readSettings('moment-state-v1');
+            const raw = browserSettings = readSettings(settingsKey);
             if (raw !== null) {
                 cause = msg('errors.settingsRead');
                 const saved = JSON.parse(raw);
@@ -142,7 +175,8 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
             }
             rememberSave(JSON.stringify(getProject()), sources.videoFile, sources.audioFile);
             persistence.restorePhase = 'ready';
-            saveStatus(raw === null ? msg('errors.saveInBrowser') : msg('errors.projectRestored'));
+            if (conflict) saveStatus(msg('errors.saveConflict'), false);
+            else saveStatus(raw === null ? msg('errors.saveInBrowser') : msg('errors.projectRestored'));
         }
         catch (e) {
             replaceProject(recovered || createDemoProject());

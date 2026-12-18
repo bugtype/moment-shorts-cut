@@ -1,7 +1,7 @@
 // One connection and a serialized write queue; audio changes don't rewrite large videos.
 export function createProjectStore(factory = globalThis.indexedDB) {
   let connection, queue = Promise.resolve();
-  let stored = new Map();
+  let stored = new Map(), revision = 0, activeWrite = null;
   function open() {
     if (!connection) connection = new Promise((resolve, reject) => {
       const request = factory.open('moment-studio', 1);
@@ -35,14 +35,16 @@ export function createProjectStore(factory = globalThis.indexedDB) {
   }
   // A missing IDB record reads as undefined. Deletions use null in the cache.
   function setMedia(video = null, audio = null) {
+    const owner = revision;
     const requested = [['video', video], ['audio', audio]];
     queue = queue.catch(() => {}).then(async () => {
       // Earlier queued writes may have failed; compare only after they settle.
       const db = await open(), cache = stored;
+      if (owner !== revision) throw new DOMException('Stored project changed', 'AbortError');
       const changed = requested.filter(([key, value]) => !cache.has(key) || cache.get(key) !== value);
       if (!changed.length) return;
       return new Promise((resolve, reject) => {
-        const tx = db.transaction('project', 'readwrite');
+        const tx = activeWrite = db.transaction('project', 'readwrite');
         tx.oncomplete = () => { changed.forEach(([key, value]) => cache.set(key, value)); resolve(); };
         tx.onerror = tx.onabort = () => reject(tx.error || new Error('Media storage failed'));
         try {
@@ -52,13 +54,20 @@ export function createProjectStore(factory = globalThis.indexedDB) {
           // Promise rejection alone does not cancel requests already queued.
           try { tx.abort(); } finally { reject(error); }
         }
-      });
+      }).finally(() => { activeWrite = null; });
     });
     return queue;
+  }
+  function invalidateMedia() {
+    // Another tab may have replaced or deleted either record. Cancel stale
+    // requests and require both roles to be written on a confirmed overwrite.
+    revision++;
+    stored = new Map();
+    try { activeWrite?.abort(); } catch { /* A transaction already committed cannot be undone. */ }
   }
   function hasStoredMedia(video, audio) {
     // Confirm attached files only; metadata-only projects need no media connection.
     return (!video || stored.get('video') === video) && (!audio || stored.get('audio') === audio);
   }
-  return { get, setMedia, hasStoredMedia };
+  return { get, setMedia, hasStoredMedia, invalidateMedia };
 }

@@ -53,6 +53,28 @@ export function createShellPresentation({query: $, queryAll, document, modal,
             if (owner === fileDialogGeneration && modal.open && $('#relinkSessionMedia') === button && canRelink() && !filesBlocked()) relink();
         };
     }
+    function confirmOverwrite(save) {
+        if (filesBlocked() || modal.open) return;
+        openDialog(message('errors.overwriteTitle'),
+            `<p id="overwriteNotice" class="modal-copy">${text('errors.overwriteNotice')}</p>` +
+            `<button class="button" id="backupBeforeOverwrite">${text('shell.saveSettings')}</button>`,
+            `<div class="modal-foot"><button class="button" id="cancelOverwrite">${text('shell.cancel')}</button>` +
+            `<button class="button primary" id="confirmOverwrite" aria-describedby="overwriteNotice">${text('errors.overwriteConfirm')}</button></div>`);
+        const owner = fileDialogGeneration, confirm = $('#confirmOverwrite'), cancel = $('#cancelOverwrite');
+        const owns = event => owner === fileDialogGeneration && modal.open && $('#confirmOverwrite') === confirm &&
+            !event?.isComposing && event?.keyCode !== 229;
+        $('#backupBeforeOverwrite').onclick = event => {
+            if (owns(event) && !filesBlocked()) downloadSettings();
+        };
+        cancel.onclick = event => { if (owns(event)) modal.close(); };
+        confirm.onclick = event => {
+            if (!owns(event) || filesBlocked()) return;
+            fileDialogGeneration++;
+            modal.close();
+            return save();
+        };
+        cancel.focus();
+    }
     function icons(root = document) {
         queryAll('[data-icon]', root).forEach(el => {
             if (!el.querySelector('.icon'))
@@ -123,11 +145,12 @@ export function createShellPresentation({query: $, queryAll, document, modal,
         if (lastSaveStatus === key)
             return;
         lastSaveStatus = key;
-        const backup = !ok && ['errors.checkStorage', 'errors.mediaSave'].includes(text?.messageKey);
+        const conflict = text?.messageKey === 'errors.saveConflict';
+        const backup = !ok && (conflict || ['errors.checkStorage', 'errors.mediaSave'].includes(text?.messageKey));
         const files = $('#projectFilesButton');
         if (backup) files?.setAttribute('aria-describedby', 'saveStatusText');
         else files?.removeAttribute('aria-describedby');
-        settingsNotice = backup ? 'shell.settingsBackupNotice' : 'shell.settingsNotice';
+        settingsNotice = conflict ? 'errors.conflictBackup' : backup ? 'shell.settingsBackupNotice' : 'shell.settingsNotice';
         if (modal.open) setText($('#projectSettingsNotice'), settingsNotice);
         if (ok) status.removeAttribute('data-save-failed');
         else status.setAttribute('data-save-failed', 'true');
@@ -146,5 +169,5 @@ export function createShellPresentation({query: $, queryAll, document, modal,
         $('#closeModal').onclick = () => modal.close();
         modal.showModal();
     }
-    return {icons, showHelp, showProjectFiles, captureImportClose, toast, saveStatus, modalOpen};
+    return {icons, showHelp, showProjectFiles, confirmOverwrite, captureImportClose, toast, saveStatus, modalOpen};
 }

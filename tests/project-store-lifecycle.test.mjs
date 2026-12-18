@@ -126,6 +126,26 @@ for (const type of ['versionchange', 'close']) {
   });
 }
 
+test('an external project change cancels pending writes and invalidates the media deduplication cache', async () => {
+  const f = fixture(), [video, audio] = media();
+  await f.store.setMedia(video, audio);
+  f.records.set('video', {name:'external.mp4'});
+  f.hold();
+  const pending = f.store.setMedia(video, null);
+  await settle();
+  const queued = f.store.setMedia(null, null);
+  const cancelled = [pending, queued].map(write => assert.rejects(write, {name:'AbortError'}));
+  f.store.invalidateMedia();
+  await Promise.all(cancelled);
+  assert.equal(f.store.hasStoredMedia(video, audio), false);
+  assert.equal(f.records.get('video').name, 'external.mp4');
+  assert.equal(f.writes.length, 2);
+  f.hold(false);
+  await f.store.setMedia(video, audio);
+  assert.deepEqual(f.writes.at(-1), [['video', video], ['audio', audio]]);
+  assert.deepEqual(Object.fromEntries(f.records), {video, audio});
+});
+
 test('late successful read from a closing connection cannot refill the new committed cache', async () => {
   const f = fixture(), [video] = media(); await f.store.setMedia(video, null);
   f.hold(); const reading = f.store.get('video'); await settle();

@@ -299,6 +299,9 @@ export function bindUi(app) {
                 app.pause();
         }
     });
+    app.window.addEventListener('storage', event => {
+        if (event.storageArea === app.window.localStorage) app.persistence.storageChanged(event.key);
+    });
     app.window.addEventListener('beforeunload', event => {
         if (app.exporting || app.audioRecording.current || app.persistence.hasUnsavedChanges() ||
             app.hasPendingProjectInput() || hasPendingDesktopTrim()) {

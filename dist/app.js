@@ -115,6 +115,7 @@ const audioRecording = createAudioRecording({
 });
 const persistence = createProjectPersistence({
     store: projectStore, sources,
+    confirmOverwrite: save => shellPresentation.confirmOverwrite(save),
     getProject: () => state,
     replaceProject: project => { state = project; timelineCache = null; },
     saveStatus: (text, ok) => saveStatus(text, ok),

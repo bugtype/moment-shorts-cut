@@ -25,8 +25,120 @@ async function appFixture() {
     events.get('beforeunload')(event);
     return event;
   };
-  return {...f, run, leaves, timers, writes, fail(value = true) { fail = value; }};
+  return {...f, run, leaves, timers, writes, events, fail(value = true) { fail = value; }};
 }
+
+async function twoTabs() {
+  const f = await appFixture(), storage = f.context.localStorage, media = [];
+  const key = 'moment-state-v1';
+  let raw = null;
+  f.context.window.localStorage = storage;
+  const write = storage.setItem;
+  storage.getItem = name => name === key ? raw : null;
+  storage.setItem = (name, value) => { write(name, value); if (name === key) raw = value; };
+  f.context.writeMedia = async (...files) => media.push(files);
+  f.run('projectStore.setMedia = writeMedia');
+  const notify = (name = key, area = storage) => f.events.get('storage')({key:name, storageArea:area, newValue:raw});
+  const change = name => {
+    raw = name === null ? null : JSON.stringify({...f.evaluate('state'), name});
+    notify(name === null ? null : key);
+  };
+  return {...f, change, notify, media, stored:() => JSON.parse(raw)?.name};
+}
+
+test('an external save pauses pending and future saves while retaining this tab for manual backup', async () => {
+  const f = await twoTabs();
+  f.run("edit(() => state.name = 'My draft')");
+  const timer = f.timers.findLast(timer => timer.delay === 500);
+  f.change('Other tab');
+  assert.equal(timer.cancelled, true);
+  await timer.callback();
+  f.run("edit(() => state.name = 'Still editing'); persistMedia()");
+  await f.run('saveProject()');
+  assert.equal(f.stored(), 'Other tab');
+  assert.equal(f.evaluate('state.name'), 'Still editing');
+  assert.equal(f.leaves().prevented, true);
+  assert.equal(f.element('#saveStatusText').getAttribute('data-i18n'), 'errors.saveConflict');
+  assert.equal(f.element('#projectFilesButton').getAttribute('aria-describedby'), 'saveStatusText');
+  assert.deepEqual(f.writes, []);
+  assert.deepEqual(f.media, []);
+  f.element('#saveButton').onclick();
+  assert.equal(f.evaluate('modal.open'), true);
+  f.element('#cancelOverwrite').onclick({});
+  assert.equal(f.evaluate('modal.open'), false);
+  assert.equal(f.stored(), 'Other tab');
+  assert.deepEqual(f.media, []);
+});
+
+test('overwrite confirmation is one-shot, tied to the latest observed save and rewrites both media roles', async () => {
+  const f = await twoTabs();
+  f.run("edit(() => state.name = 'This tab')");
+  f.change('Other tab');
+  f.element('#saveButton').onclick();
+  const stale = f.element('#confirmOverwrite').onclick;
+  f.change('Newer edit');
+  await stale({});
+  assert.equal(f.stored(), 'Newer edit');
+  assert.deepEqual(f.media, []);
+  f.element('#saveButton').onclick();
+  const confirm = f.element('#confirmOverwrite').onclick;
+  await confirm({isComposing:true});
+  assert.deepEqual(f.writes, []);
+  await confirm({});
+  await confirm({});
+  assert.equal(f.stored(), 'This tab');
+  assert.equal(f.writes.length, 1);
+  assert.equal(f.media.length, 1);
+  assert.equal(f.leaves().prevented, false);
+  f.run("edit(() => state.name = 'Resumed')");
+  await f.timers.findLast(timer => timer.delay === 500).callback();
+  assert.equal(f.stored(), 'Resumed');
+});
+
+test('an external save while a media write is in flight prevents the old settings from publishing', async () => {
+  const f = await twoTabs(), writing = deferred();
+  f.context.writeMedia = () => writing.promise;
+  f.run("projectStore.setMedia = writeMedia; sources.audioFile = {name:'voice.wav'}; state.audioName = 'voice.wav'");
+  const saving = f.run('saveProject(true)');
+  f.change('Concurrent');
+  writing.resolve();
+  await saving;
+  assert.equal(f.stored(), 'Concurrent');
+  assert.equal(f.leaves().prevented, true);
+  assert.equal(f.element('#saveStatusText').getAttribute('data-i18n'), 'errors.saveConflict');
+  assert.deepEqual(f.writes, []);
+});
+
+test('a replaced modal or changed local project cannot reuse an overwrite decision', async () => {
+  const f = await twoTabs();
+  f.change('Other tab');
+  f.element('#saveButton').onclick();
+  const confirm = f.element('#confirmOverwrite').onclick;
+  f.run("modalOpen('Different dialog', 'Other content')");
+  await confirm({});
+  assert.equal(f.evaluate('modal.open'), true);
+  f.run('modal.close()');
+  f.element('#saveButton').onclick();
+  f.run("edit(() => state.name = 'Changed locally')");
+  await f.element('#confirmOverwrite').onclick({});
+  assert.deepEqual(f.writes, []);
+  assert.deepEqual(f.media, []);
+  assert.equal(f.stored(), 'Other tab');
+  assert.equal(f.leaves().prevented, true);
+});
+
+test('unrelated storage, stale events and an unchanged saved value never suspend the editor', async () => {
+  const f = await twoTabs();
+  await f.run('saveProject(true)');
+  f.notify('moment-ui-locale-v1');
+  f.notify('moment-state-v1', {});
+  f.notify();
+  assert.equal(f.leaves().prevented, false);
+  f.change(null);
+  assert.equal(f.leaves().prevented, true);
+  assert.equal(f.element('#saveStatusText').getAttribute('data-i18n'), 'errors.saveConflict');
+  assert.equal(f.element('#toast').getAttribute('data-i18n'), null);
+});
 
 test('actual leave guard warns during the metadata debounce gap without saving or toasting on unload', async () => {
   const f = await appFixture();

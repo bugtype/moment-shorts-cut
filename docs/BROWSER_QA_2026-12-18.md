@@ -59,6 +59,28 @@ Chrome의 독립된 DOM에서 실제 타임라인 모듈과 합성 데이터를 
 - 자막은 0.5초 간격으로 한 클립에 배치하고 `captionOccurrences`와 `renderCaptionTrack`을 함께 호출했습니다. 변경 없는 갱신과 한 줄 수정을 번갈아 8회씩 수행해 각 시간을 오름차순으로 정렬한 다섯 번째 값을 기록했습니다. 변경 횟수는 `MutationObserver`로 별도 측정했습니다. 버튼 초점과 세 언어의 접근성 이름도 확인했습니다.
 - 1초짜리 클립 1,000개에 320×180 합성 Canvas로 만든 길이 33,903자의 JPEG 데이터 URL 하나를 공유했습니다. 길이는 `videoTrack.outerHTML.length` 기준입니다. 모든 클립의 계산된 배경 이미지와 크기를 확인했고, 썸네일 교체 후 선택과 초점이 유지됐습니다.
 
+## 화면 회전과 좁은 편집기
+
+![844×390에서 왼쪽에 미리보기, 오른쪽에 전체 템플릿 세 개와 이름을 표시한 편집기](editor-landscape.png)
+
+Chrome에서 미디어 재생과 마이크를 차단한 뒤 기본 샘플로 측정했습니다.
+화면 크기는 CSS 픽셀 단위이며 실제 휴대전화의 노치나 화면 키보드는 재현하지 않았습니다.
+
+| 재현한 상황 | 확인한 결과 |
+|---|---|
+| 568×320과 844×390에서 9:16 프로젝트 열기 | [배치 수정](https://github.com/bugtype/moment-shorts-cut/commit/7149fbb) 전 568×320에서는 미리보기 위쪽 19px이 잘렸습니다. 수정 후 높이 143px 전체가 보였고 844×390에서는 112px에서 213px로 커졌습니다. |
+| 480×270에서 트랙 펼치기 | [트랙 수정](https://github.com/bugtype/moment-shorts-cut/commit/08444c8) 후 보이는 높이가 2px에서 44px로 늘었습니다. 아래로 스크롤해도 오디오 줄의 라벨과 재생 위치선이 맞았습니다. |
+| 템플릿 끝까지 내린 뒤 설정으로 이동 | [도구 전환 수정](https://github.com/bugtype/moment-shorts-cut/commit/aba19b8) 후 5가지 창 크기에서 다른 도구를 열면 맨 위부터 보였습니다. |
+| 844×390에서 템플릿 열기 | [가로 화면 패널](https://github.com/bugtype/moment-shorts-cut/commit/4e025ed)에서 썸네일 버튼 높이는 174px, 패널 내부에 보이는 높이는 224px입니다. 왼쪽 편집 화면을 보면서 구성을 비교할 수 있습니다. |
+| 키보드로 설정 열고 앞뒤로 이동 | [초점 수정](https://github.com/bugtype/moment-shorts-cut/commit/ceca625) 후 한국어·영어·중국어로 확인한 615회 측정에서 고정 헤더나 패널에 가려지는 초점이 없었습니다. |
+
+### 반복 검사
+
+[선택 Chrome 검사](BROWSER_QA.md#chrome-layout)를 `playwright-core` 1.54.1과 Chrome 159.0.8154.112로 실행했습니다.
+수정 전 [c0151fe](https://github.com/bugtype/moment-shorts-cut/commit/c0151fe)의 `dist/`에서는 320×568, 16:9의 샘플 안내 문구가 영상을 덮어 검사가 실패했습니다.
+[b51850b](https://github.com/bugtype/moment-shorts-cut/commit/b51850b)에서는 창 크기 11개, 언어 3개, 영상 비율 4개의 조합을 모두 통과했습니다.
+위 표의 전후 측정과 전체 키보드 순회는 별도로 수행했습니다.
+
 ## 앞서 생성한 4초 출력 파일
 
 [ff4d969](https://github.com/bugtype/moment-shorts-cut/commit/ff4d969) 시점에 로컬 서버에서 640×360, 30fps, 4초 H.264/AAC 합성 입력을 사용했습니다.

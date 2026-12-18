@@ -228,6 +228,7 @@ test('explicit media retirement resets native resources without reviving stale p
     assert.deepEqual(events.slice(0, 2), [['video', 'pause'], ['audio', 'pause']]);
     assert.deepEqual(events.filter(event => event[0] === 'revoke'), (action === 'replace' ? ['video', 'audio'] : retired).map(kind => ['revoke', `blob:${kind}`]));
     assert.equal(f.evaluate('sources.audioFile'), null);
+    assert.equal(f.evaluate('sources.audioURL'), '', 'release the retired URL when its file is removed');
     assert.equal(f.evaluate('state.audioName'), '');
     assert.equal(f.evaluate('persistCount'), 1); assert.equal(f.evaluate('saveCount'), 1);
     assert.ok(f.evaluate('playRequest') > before.playRequest);

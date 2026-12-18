@@ -29,6 +29,39 @@ async function fixture(speed = 1) {
     return f;
 }
 
+test('retired audio controls cannot delete replacement media or shift its captions', async () => {
+    for (const change of [
+        "switchPanel('media')", "renderPanel()", "state=structuredClone(state)",
+        "sources.audioFile={name:'voice.wav'}", "sources.videoFile={name:'another.mp4'}",
+        'exporting=true', 'modal.open=true', 'loadingMedia=true',
+    ]) {
+        const f = await fixture(), remove = f.element('#removeAudio').onclick, offset = f.input.onchange;
+        vm.runInContext("globalThis.mediaWrites=0;persistMedia=()=>mediaWrites++;sources.audioURL='blob:current';" + change, f.context);
+        const before = f.snapshot(), file = vm.runInContext('sources.audioFile', f.context);
+        f.input.value = '0';
+        offset({target:f.input});
+        remove();
+        assert.deepEqual(f.snapshot(), before, change);
+        assert.equal(vm.runInContext('sources.audioFile', f.context), file);
+        assert.equal(f.evaluate('sources.audioURL'), 'blob:current');
+        assert.equal(f.evaluate('mediaWrites'), 0);
+    }
+});
+
+test('IME changes wait for a committed audio start before shifting timeline captions', async () => {
+    const f = await fixture(), before = f.snapshot();
+    f.input.oncompositionstart();
+    f.change('1');
+    assert.deepEqual(f.snapshot(), before);
+    f.input.oncompositionend();
+    f.input.onchange({target:f.input, isComposing:true});
+    assert.deepEqual(f.snapshot(), before);
+    f.change('1');
+    assert.equal(f.snapshot().state.audioOffset, 1);
+    assert.equal(f.snapshot().state.captions[0].start, 2);
+    assert.equal(f.snapshot().history.length, 1);
+});
+
 test('empty audio start and bad-input empty values preserve offset, captions, history and drafts', async () => {
     for (const speed of [.25, 1, 4]) for (const badInput of [false, true]) {
         const f = await fixture(speed), before = f.snapshot();

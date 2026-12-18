@@ -248,31 +248,36 @@ export function createWorkspacePanels(app) {
         if (app.state.kind === 'video') bindAudioGain('audioSourceVolume', 'volume', generation);
         if (app.sources.audioFile) {
             bindOriginalDownload(target, generation, 'audio');
-            $('#removeAudio').onclick = () => {
-                if (app.recoveryBlocked() || app.audioRecording.current || app.audioRecording.requesting || app.loadingMedia)
+            const project = app.state, audioFile = app.sources.audioFile, videoFile = app.sources.videoFile;
+            const ownsAudio = () => app.panel === 'audio' && generation === renderGeneration &&
+                app.state === project && app.sources.audioFile === audioFile && app.sources.videoFile === videoFile;
+            const busy = () => !app.editorReady || app.modal.open || app.exporting || app.loadingMedia ||
+                app.audioRecording.current || app.audioRecording.requesting;
+            const remove = $('#removeAudio');
+            remove.onclick = () => {
+                if (!ownsAudio() || $('#removeAudio') !== remove || remove.isConnected === false || busy() || app.recoveryBlocked())
                     return;
                 app.pause();
                 app.sources.audioFile = null;
                 app.state.audioName = '';
                 app.audio.removeAttribute('src');
                 try { app.audio.load(); } catch { /* Best-effort native resource reset. */ }
-                if (app.sources.audioURL)
-                    app.revokeObjectURL(app.sources.audioURL);
+                const url = app.sources.audioURL;
+                app.sources.audioURL = '';
+                if (url) app.revokeObjectURL(url);
                 app.persistMedia();
                 app.changed();
                 renderPanel();
             };
-            const offsetInput = $('#audioOffset'), project = app.state;
-            const audioFile = app.sources.audioFile, videoFile = app.sources.videoFile;
-            const current = () => app.panel === 'audio' && generation === renderGeneration &&
-                app.state === project && app.sources.audioFile === audioFile && app.sources.videoFile === videoFile &&
-                $('#audioOffset') === offsetInput && offsetInput.isConnected !== false;
+            const offsetInput = $('#audioOffset');
+            const current = () => ownsAudio() && $('#audioOffset') === offsetInput && offsetInput.isConnected !== false;
             let composing = false;
             offsetInput.oncompositionstart = () => { if (current()) composing = true; };
             offsetInput.oncompositionend = () => { if (current()) composing = false; };
             pendingAudio = createPendingInputCheck(offsetInput, { current,
                 read: () => project.audioOffset / project.speed, composing: () => composing });
             offsetInput.onchange = event => {
+                if (!current() || busy() || composing || event.isComposing || event.keyCode === 229) return;
                 const value = Number(event.target.value);
                 if (!event.target.value.trim() || !Number.isFinite(value)) {
                     app.toast(message('panels.audioStartInvalid'));

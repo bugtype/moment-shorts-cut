@@ -21,13 +21,16 @@ function fixture() {
           put(value, key) { tx.changes.push([key, structuredClone(value)]); },
           delete(key) { tx.changes.push([key, null]); },
         });
+        tx.deliverReads = () => {
+          for (const {key, request} of tx.requests.splice(0)) {
+            request.result = structuredClone(records.get(key)); request.onsuccess?.();
+          }
+        };
         tx.finish = () => {
           if (tx.done) return;
           tx.done = true;
           for (const [key, value] of tx.changes) value === null ? records.delete(key) : records.set(key, value);
-          for (const {key, request} of tx.requests) {
-            request.result = structuredClone(records.get(key)); request.onsuccess?.();
-          }
+          tx.deliverReads();
           tx.oncomplete?.();
         };
         tx.abort = () => {
@@ -57,6 +60,39 @@ function fixture() {
     hold(value = true) { hold = value; }, get opens() { return opens; } };
 }
 const media = () => [{name:'original.mp4'}, {name:'voice.wav'}];
+
+test('a successful request does not confirm stored media before its transaction completes', async () => {
+  const f = fixture(), [video] = media();
+  f.records.set('video', video);
+  f.hold();
+  let resolved = false;
+  const reading = f.store.get('video').then(value => { resolved = true; return value; });
+  await settle();
+  const tx = f.transactions.at(-1), { request } = tx.requests[0];
+  tx.deliverReads();
+  await settle();
+  assert.equal(f.store.hasStoredMedia(request.result), false);
+  assert.equal(resolved, false);
+  tx.finish();
+  assert.equal(await reading, request.result);
+  assert.equal(f.store.hasStoredMedia(request.result), true);
+});
+
+test('an abort after the read request succeeds rejects recovery and leaves the media retryable', async () => {
+  const f = fixture(), [video] = media();
+  f.records.set('video', video);
+  f.hold();
+  const reading = f.store.get('video');
+  await settle();
+  const tx = f.transactions.at(-1), { request } = tx.requests[0];
+  tx.deliverReads();
+  tx.abort();
+  await assert.rejects(reading, error => error === tx.error);
+  assert.equal(f.store.hasStoredMedia(request.result), false);
+  f.hold(false);
+  await f.store.setMedia(request.result, null);
+  assert.deepEqual(f.writes[0], [['video', video], ['audio', null]]);
+});
 
 for (const type of ['versionchange', 'close']) {
   test(`${type}: a requested save reopens and rewrites the same media after connection invalidation`, async () => {

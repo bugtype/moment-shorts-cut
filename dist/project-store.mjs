@@ -25,8 +25,11 @@ export function createProjectStore(factory = globalThis.indexedDB) {
   async function get(key) {
     const db = await open(), cache = stored;
     return new Promise((resolve, reject) => {
-      const request = db.transaction('project').objectStore('project').get(key);
-      request.onsuccess = () => { cache.set(key, request.result || null); resolve(request.result); };
+      const tx = db.transaction('project');
+      const request = tx.objectStore('project').get(key);
+      // A request may succeed just before a connection close aborts the transaction.
+      tx.oncomplete = () => { cache.set(key, request.result ?? null); resolve(request.result); };
+      tx.onerror = tx.onabort = () => reject(tx.error || new Error('Media read failed'));
       request.onerror = () => reject(request.error);
     });
   }

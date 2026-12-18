@@ -82,13 +82,13 @@ test('a synchronous structured-clone error cannot partially commit queued media'
 test('store write deduplication, queued ordering and open-failure retries', async () => {
   // Storage writes are serialized and only changed media is persisted.
   const writes=[],savedMedia=new Map();let opens=0;
-  const db={close(){},transaction(){
+  const db={close(){},transaction(name,mode){
    const tx={objectStore(){return {
     put(value,key){writes.push(['put',key]);savedMedia.set(key,value);},
     delete(key){writes.push(['delete',key]);savedMedia.delete(key);},
-    get(key){const request={};queueMicrotask(()=>{request.result=savedMedia.get(key);request.onsuccess?.();});return request;}
+    get(key){const request={};queueMicrotask(()=>{request.result=savedMedia.get(key);request.onsuccess?.();tx.oncomplete?.();});return request;}
    };}};
-   queueMicrotask(()=>tx.oncomplete?.());return tx;
+   if(mode==='readwrite')queueMicrotask(()=>tx.oncomplete?.());return tx;
   }};
   const factory={open(){opens++;const request={};queueMicrotask(()=>{request.result=db;request.onsuccess();});return request;}};
   const store=createProjectStore(factory),v={name:'large-video.mp4'},a={name:'voice.webm'};

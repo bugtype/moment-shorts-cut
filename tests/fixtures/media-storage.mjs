@@ -7,9 +7,14 @@ const copy = value => value instanceof File
 export function createMediaStorageFixture(initial = []) {
   const records=new Map(initial),attempts=[],failures=[],openFailures=[],enqueueFailures=[],events=[];
   const db={close(){},transaction(name,mode){
-    if(mode!=='readwrite')return {objectStore:()=>({get(key){
-      const request={};queueMicrotask(()=>{request.result=copy(records.get(key));request.onsuccess();});return request;
-    }})};
+    if(mode!=='readwrite'){
+      const tx={objectStore:()=>({get(key){
+        const request={};
+        queueMicrotask(()=>{request.result=copy(records.get(key));request.onsuccess?.();tx.oncomplete?.();});
+        return request;
+      }})};
+      return tx;
+    }
     const tx={},changes=[],failure=failures.shift(),enqueueFailure=enqueueFailures.shift();attempts.push(changes);
     let aborted=false;
     tx.abort=()=>{aborted=true;};

@@ -127,8 +127,27 @@ export function bindUi(app) {
     $('#duplicateClipButton').onclick = app.duplicate;
     const duplicateRangeButton = $('#duplicateClipRangeButton');
     duplicateRangeButton.onclick = event => app.openClipDuplicate(duplicateRangeButton, event);
+    const timelineBody = $('#timelineBody'), zoomLevels = app.timelineView.zoomLevels();
+    // In short landscape, the expanded track replaces the canvas. Prefer the
+    // preview on first entry and remember explicit choices separately on rotation.
+    const collapsedByLayout = { regular: app.timelineView.isCollapsed(), landscape: true };
+    let timelineLayout;
+    function syncTimelineLayout() {
+        const next = app.window.matchMedia?.('(max-height: 560px) and (orientation: landscape)')?.matches
+            ? 'landscape' : 'regular';
+        if (next === timelineLayout) return;
+        timelineLayout = next;
+        const focused = app.document.activeElement;
+        let collapsed = collapsedByLayout[next];
+        if (timelineBody.contains?.(focused)) collapsed = false;
+        else if (next === 'landscape' && $('#stage').contains?.(focused)) collapsed = true;
+        app.timelineView.setCollapsed(collapsed);
+    }
+    syncTimelineLayout();
     $('#timelineToggle').onclick = () => {
-        app.timelineView.setCollapsed(!app.timelineView.isCollapsed());
+        const collapsed = !app.timelineView.isCollapsed();
+        collapsedByLayout[timelineLayout] = collapsed;
+        app.timelineView.setCollapsed(collapsed);
         app.resizePreview();
         app.timelineView.resize(app.current, app.duration(), app.state.speed);
     };
@@ -142,7 +161,6 @@ export function bindUi(app) {
         app.timelineView.cycleZoom();
         refreshTimelineZoom();
     };
-    const timelineBody = $('#timelineBody'), zoomLevels = app.timelineView.zoomLevels();
     bindTimelinePinch(timelineBody, {
         zoomLevels,
         getTracksRect: () => $('#tracksArea').getBoundingClientRect(),
@@ -150,10 +168,6 @@ export function bindUi(app) {
         setZoom: value => app.timelineView.setZoom(value),
         render: refreshTimelineZoom,
     });
-    // Landscape phones cannot fit the preview, player and tracks together; start
-    // with the canvas in view and leave the expanded timeline one tap away.
-    if (app.window.matchMedia?.('(max-height: 560px) and (orientation: landscape)')?.matches)
-        app.timelineView.setCollapsed(true);
     $('#deleteButton').onclick = () => {
         if (app.state.clips.length <= 1)
             return;
@@ -285,6 +299,7 @@ export function bindUi(app) {
         },
     });
     app.window.addEventListener('resize', () => {
+        syncTimelineLayout();
         app.resizePreview();
         app.syncPanelSheet();
         app.timelineView.resize(app.current, app.duration(), app.state.speed);

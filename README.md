@@ -239,6 +239,13 @@ trimming, duplication, moving or range removal. Only the preview seek target is
 adjusted for floating-point roundoff; authored/exported times are unchanged.
 This is not a native decoder frame-accuracy guarantee.
 
+**Rotating a phone**
+
+Short landscape screens initially show the preview. Expand the timeline to use
+that space for tracks, then collapse it to return to the preview. During this
+session the editor remembers your choice separately for short landscape screens
+and other layouts. A focused track control stays visible on rotation.
+
 **Timeline clip widths:** video clips use the same duration scale as captions and the playhead, including projects shorter than one second and dense sequences of short cuts. Decorative borders do not add spacing or a minimum width. Very short clips may be narrow; zoom in or use `Tab` and `Enter`/`Space` to select them. Regression checks cover generated geometry and simulated activation, not native browser pixel layout.
 
 **Text-layer timeline buttons:** ordinary title/credit/card text and timing updates

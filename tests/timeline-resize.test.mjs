@@ -62,6 +62,49 @@ test('width refresh retains zoomed scroll and does not schedule playback or expo
   }
 });
 
+for (const initialLandscape of [false, true]) {
+  test(`rotation remembers separate timeline choices starting in ${initialLandscape ? 'short landscape' : 'portrait'}`, async () => {
+    let landscape = initialLandscape;
+    const events = new Map();
+    const f = await createAppFixture({beforeInit:({context}) => {
+      context.window.addEventListener = (name, handler) => events.set(name, handler);
+      context.window.matchMedia = query => ({matches:landscape && query.includes('landscape')});
+    }});
+    const toggle = f.element('#timelineToggle'), before = f.evaluate('({state,current,selected,history,future})');
+    const rotate = next => { landscape = next; events.get('resize')(); };
+    const check = collapsed => {
+      assert.equal(f.evaluate('timelineView.isCollapsed()'), collapsed);
+      assert.equal(toggle.getAttribute('aria-expanded'), String(!collapsed));
+    };
+    check(initialLandscape);
+    rotate(false); check(false);
+    rotate(true); check(true);
+    toggle.onclick(); check(false);
+    rotate(true); check(false);
+    rotate(false); check(false);
+    toggle.onclick(); check(true);
+    rotate(true); check(false);
+    rotate(false); check(true);
+    assert.deepEqual(f.evaluate('({state,current,selected,history,future})'), before);
+  });
+}
+
+test('a focused clip stays available when rotating into the compact landscape workspace', async () => {
+  const f = await fixture(), clip = f.element('[data-clip="0"]');
+  let landscape = false;
+  f.context.window.matchMedia = query => ({matches:landscape && query.includes('landscape')});
+  f.element('#timelineBody').contains = value => value === clip;
+  clip.focus();
+  landscape = true;
+  f.resize();
+  assert.equal(f.evaluate('timelineView.isCollapsed()'), false);
+  assert.equal(f.doc.activeElement, clip);
+  f.element('#playButton').focus();
+  landscape = false; f.resize();
+  landscape = true; f.resize();
+  assert.equal(f.evaluate('timelineView.isCollapsed()'), true, 'temporary focus did not set a lasting preference');
+});
+
 test('a collapsed zero-width timeline refreshes current geometry when revealed after resize', async () => {
   const f = await fixture(3), area = f.element('#tracksArea'), ruler = f.element('#ruler');
   let width = 600;

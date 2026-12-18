@@ -369,7 +369,7 @@ export function createWorkspacePanels(app) {
             app.toast(message('panels.finishRecording'));
             return;
         }
-        const retainCaptionChoices = app.panel === 'captions' && next === 'captions';
+        const changingPanel = app.panel !== next;
         app.panel = next;
         if (next === 'settings')
             app.openInspector('frame');
@@ -379,7 +379,7 @@ export function createWorkspacePanels(app) {
             button.classList.toggle('active', button.dataset.panel === app.panel);
             button.setAttribute('aria-pressed', button.dataset.panel === app.panel);
         });
-        if (retainCaptionChoices) {
+        if (!changingPanel && next === 'captions') {
             // Reopening the current panel must not discard a rejected row draft.
             if (!app.captionPanel.hasPendingEdits()) app.captionPanel.refreshForNavigation();
         }
@@ -388,6 +388,10 @@ export function createWorkspacePanels(app) {
             setSheetOpen(true);
         else
             syncSheet();
+        // All tools share one scroll container. Reset it after the sheet is
+        // visible, before callers navigate to a particular row or control.
+        if (changingPanel)
+            $('#libraryPanel').scrollTop = 0;
     }
 
     return { syncRecordingControl, revision: () => renderGeneration, hasPendingTrim: () => pendingTrim?.() === true,

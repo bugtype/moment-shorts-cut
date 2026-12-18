@@ -25,6 +25,24 @@ async function fixture(compact = true) {
   return {...f, rail, press};
 }
 
+test('switching tools starts at the new heading while reopening the current tool keeps the scroll position', async () => {
+  for (const compact of [true, false]) {
+    const f = await fixture(compact), library = f.element('#libraryPanel');
+    const before = f.evaluate('({state,current,history,future})');
+    library.scrollTop = 347;
+    vm.runInContext('switchPanel("captions")', f.context);
+    assert.equal(library.scrollTop, 347);
+    if (compact) f.press();
+    vm.runInContext('switchPanel("settings")', f.context);
+    assert.equal(library.hidden, false);
+    assert.equal(library.scrollTop, 0);
+    library.scrollTop = 722;
+    f.rail.onclick();
+    assert.equal(library.scrollTop, 0);
+    assert.deepEqual(f.evaluate('({state,current,history,future})'), before);
+  }
+});
+
 test('dialog Escape does not also dismiss its underlying compact workspace sheet', async () => {
   for (const locale of ['ko', 'en', 'zh-CN']) {
     const f = await fixture(); initLocale({languages: [locale], document: f.doc, storage: null});

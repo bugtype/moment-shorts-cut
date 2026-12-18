@@ -30,11 +30,21 @@ function identify(file, signal) {
 
 export async function identifyMedia(videoFile, audioFile, signal) {
     const [video, audio] = await Promise.all([identify(videoFile, signal), identify(audioFile, signal)]);
+    signal?.throwIfAborted();
     return video || audio ? { video, audio } : null;
+}
+
+function canMatch(reference, file) {
+    if (!file) return reference === null;
+    return typeof reference === 'string' && reference.startsWith(file.size + ':') &&
+        /^\d+:[a-f0-9]{64}$/.test(reference);
 }
 
 export async function matchesMedia(expected, videoFile, audioFile, signal) {
     if (expected === null) return true; // A legacy save has no content reference.
+    signal?.throwIfAborted();
+    // A mismatched sidecar must not make us read a full 500 MiB video first.
+    if (!canMatch(expected?.video, videoFile) || !canMatch(expected?.audio, audioFile)) return false;
     const actual = await identifyMedia(videoFile, audioFile, signal);
     return !!actual && actual.video === expected?.video && actual.audio === expected?.audio;
 }

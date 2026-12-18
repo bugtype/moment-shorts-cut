@@ -29,6 +29,35 @@ test('local identity covers ordered chunks including the tail and shares reads f
   assert.equal(await matchesMedia(first, null, null), false);
 });
 
+test('wrong sizes, missing roles and malformed references reject before reading either file', async () => {
+  const video = new File(['video'], 'v.mp4'), audio = new File(['audio'], 'a.wav');
+  const wrong = new File(['edited'], 'a.wav');
+  const expected = await identifyMedia(video, audio);
+  let reads = 0;
+  for (const file of [video, audio, wrong]) file.slice = (...args) => {
+    reads++;
+    return Blob.prototype.slice.apply(file, args);
+  };
+  const { signal } = new AbortController();
+  for (const [reference, v, a] of [
+    [expected, video, wrong], [expected, wrong, audio], [expected, video, null],
+    [expected, null, audio], [{...expected, audio:null}, video, audio],
+    [{...expected, audio:'5:broken'}, video, audio], [{}, video, audio],
+  ]) assert.equal(await matchesMedia(reference, v, a, signal), false);
+  assert.equal(reads, 0);
+  assert.equal(await matchesMedia(expected, video, audio, signal), true);
+  assert.equal(reads, 2, 'same sizes still require both content checks during relink');
+});
+
+test('a cancelled verification stays cancelled even if there are no chunks left to read', async () => {
+  const file = new File([], 'empty.wav'), expected = await identifyMedia(null, file);
+  const controller = new AbortController();
+  const pending = matchesMedia(expected, null, file, controller.signal);
+  controller.abort();
+  await assert.rejects(pending, {name:'AbortError'});
+  await assert.rejects(matchesMedia(expected, null, new File(['x'], file.name), controller.signal), {name:'AbortError'});
+});
+
 test('an unavailable source read is retryable and never silently downgrades the comparison', async () => {
   const file = new File(['test'], 'voice.wav');
   file.slice = () => { throw new Error('transient read failure'); };

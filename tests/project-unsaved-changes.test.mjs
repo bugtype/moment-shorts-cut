@@ -229,6 +229,30 @@ test('successful metadata baseline advances independently of unconfirmed media',
   assert.equal(f.dirty(), false, 'confirming media needs no redundant metadata save');
 });
 
+for (const kind of ['video', 'audio']) {
+  test(`a same-name ${kind} replacement needs a successful settings write before leaving`, async () => {
+    const file = {name:kind === 'video' ? 'clip.mp4' : 'voice.wav', size:1234};
+    const project = {...createDemoProject(), ...(kind === 'video' ?
+      {kind,fileName:file.name} : {audioName:file.name})};
+    const f = await persistenceFixture(JSON.stringify(project), {[kind]:file});
+    assert.equal(f.dirty(), false);
+    f.native.fail = true;
+    await f.persistence.saveProject(true);
+    assert.equal(f.dirty(), false, 'no changes if the original pair is still stored');
+    f.sources[kind + 'File'] = {...file};
+    f.persistence.persistMedia();
+    await f.persistence.pendingSave;
+    assert.equal(f.dirty(), true, 'the replacement alone is not a complete save');
+    await f.persistence.saveProject();
+    assert.equal(f.dirty(), true, 'a settings failure keeps the leave warning');
+    assert.equal(f.writes.length, 0);
+    f.native.fail = false;
+    await f.persistence.saveProject(true);
+    assert.equal(f.dirty(), false);
+    assert.equal(f.storage.attempts.length, 1, 'retry does not copy the media twice');
+  });
+}
+
 test('late pending save and retained timer cannot clear protected restored state', async () => {
   const f = await appFixture(), pending = deferred();
   f.context.pendingMedia = pending.promise;

@@ -8,7 +8,7 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
     setTimer = (callback, delay) => setTimeout(callback, delay),
     clearTimer = timer => clearTimeout(timer),
 } = {}) {
-    let restoreNotice = msg('errors.restoring'), savedSettings, pendingMediaWrite = false;
+    let restoreNotice = msg('errors.restoring'), savedSettings, savedVideo, savedAudio, pendingMediaWrite = false;
     const persistence = {
         restorePhase: 'restoring',
         get restoreMessage() { return formatError(restoreNotice); },
@@ -30,11 +30,21 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
         recoveryBlocked();
         return true;
     }
+    function rememberSave(settings, video, audio) {
+        savedSettings = settings;
+        // A replacement can have identical project JSON. Don't retain the retired files.
+        savedVideo = video ? new WeakSet([video]) : null;
+        savedAudio = audio ? new WeakSet([audio]) : null;
+    }
+    function changedFile(saved, file) {
+        return saved ? !saved.has(file) : !!file;
+    }
     function hasUnsavedChanges() {
         if (persistence.restorePhase === 'failed')
             return JSON.stringify(getProject()) !== persistence.recoveryBaseline;
         return persistence.restorePhase === 'ready' &&
-            (pendingMediaWrite || JSON.stringify(getProject()) !== savedSettings ||
+            (pendingMediaWrite || changedFile(savedVideo, sources.videoFile) || changedFile(savedAudio, sources.audioFile) ||
+                JSON.stringify(getProject()) !== savedSettings ||
                 store.hasStoredMedia?.(sources.videoFile, sources.audioFile) === false);
     }
     function scheduleSave() {
@@ -63,10 +73,10 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
                 if (recoveryBlocked(show))
                     return;
             } while (saving !== persistence.pendingSave);
-            const settings = JSON.stringify(getProject());
+            const settings = JSON.stringify(getProject()), { videoFile, audioFile } = sources;
             writeSettings('moment-state-v1', settings);
             // Remember the exact successful write, not a later in-memory edit.
-            savedSettings = settings;
+            rememberSave(settings, videoFile, audioFile);
             // Keep metadata autosave, but never repopulate invalidated media implicitly.
             if (store.hasStoredMedia?.(sources.videoFile, sources.audioFile) === false) {
                 saveStatus(msg('errors.checkStorage'), false);
@@ -119,7 +129,7 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
                 replaceProject(recovered);
                 await sources.restore(getProject(), key => store.get(key), message => { cause = message; });
             }
-            savedSettings = JSON.stringify(getProject());
+            rememberSave(JSON.stringify(getProject()), sources.videoFile, sources.audioFile);
             persistence.restorePhase = 'ready';
             saveStatus(raw === null ? msg('errors.saveInBrowser') : msg('errors.projectRestored'));
         }

@@ -30,7 +30,8 @@ export function createProjectStore(factory = globalThis.indexedDB) {
       request.onerror = () => reject(request.error);
     });
   }
-  function setMedia(video, audio) {
+  // A missing IDB record reads as undefined. Deletions use null in the cache.
+  function setMedia(video = null, audio = null) {
     const requested = [['video', video], ['audio', audio]];
     queue = queue.catch(() => {}).then(async () => {
       // Earlier queued writes may have failed; compare only after they settle.

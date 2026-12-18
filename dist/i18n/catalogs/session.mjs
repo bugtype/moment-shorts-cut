@@ -39,6 +39,11 @@ const entries = {
     "File selected. Confirm the originals before connecting.",
     "已选择文件。请确认原始文件后连接。"
   ],
+  "shell.sessionMediaEmpty": [
+    "선택 전",
+    "No file selected",
+    "尚未选择文件"
+  ],
   "shell.sessionMediaChooseAll": [
     "필요한 원본 파일을 모두 선택하세요.",
     "Select all required original files.",

@@ -36,6 +36,38 @@ async function fixture({demo=false,audio=false,pending=false}={}) {
     return {...f,probes,revoked,writes,downloads,snapshot,open,choose,connect};
 }
 
+test('relink shows one selection per file and the picker can reopen the same file', async () => {
+    const f=await fixture({audio:true});
+    f.open();
+    const html=f.element('#modal').innerHTML;
+    for(const kind of ['Video','Audio']){
+        const id='sessionMedia'+kind;
+        assert.match(html,new RegExp('<input[^>]*id="'+id+'"[^>]*hidden'));
+        assert.ok(html.includes('aria-describedby="'+id+'Expected '+id+'Name"'));
+        const pick=f.element('#'+id+'Choose'), input=f.element('#'+id);
+        let opened=0;
+        input.click=()=>opened++;
+        pick.onclick();
+        assert.equal(opened,1);
+        const selected=f.element('#'+id+'Name');
+        const name='same <file> & name.'+(kind==='Video'?'mp4':'wav');
+        for(let retry=0; retry<2; retry++){
+            const target={files:[{name,size:1}],value:'selected'};
+            input.onchange({target});
+            assert.equal(target.value,'');
+            assert.equal(selected.textContent,name);
+            pick.onclick();
+            input.onchange({target:{files:[]}});
+            assert.equal(selected.textContent,name, 'cancel keeps the last selection');
+        }
+        assert.equal(opened,3);
+        f.element('#cancelSessionMedia').onclick();
+        pick.onclick();
+        assert.equal(opened,3,'closed dialog cannot reopen a picker');
+        f.open();
+    }
+});
+
 test('explicit relink enables session preview, seek, loop and PNG without repairing or writing storage',async()=>{
     const f=await fixture({audio:true}),before=f.snapshot();f.open();f.choose();
     await f.element('#connectSessionMedia').onclick();assert.equal(f.evaluate('sessionMedia.mediaReady()'),false);

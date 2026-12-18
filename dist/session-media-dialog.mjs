@@ -8,7 +8,15 @@ export function createSessionMediaDialog({getProject, persistence, controller, q
         if (blocked() || persistence.restorePhase !== 'failed' || !persistence.recoveryValid) return;
         const owner = ++generation, project = getProject(), contents = JSON.stringify(project);
         const needsVideo = project.kind === 'video', needsAudio = !!project.audioName;
-        const fileField = (kind, name) => `<label class="panel-label" for="sessionMedia${kind}">${text('shell.sessionMedia' + kind + 'Label')} · ${esc(name)}</label><input class="panel-input" id="sessionMedia${kind}" type="file" accept="${kind.toLowerCase()}/*"><p id="sessionMedia${kind}Name" class="modal-copy"></p>`;
+        const fileField = (kind, name) => {
+            const id = 'sessionMedia' + kind;
+            return `<div class="session-source">
+                <div class="panel-label" id="${id}Expected">${text('shell.' + id + 'Label')} · <bdi>${esc(name)}</bdi></div>
+                <input id="${id}" type="file" accept="${kind.toLowerCase()}/*" hidden>
+                <button type="button" class="button" id="${id}Choose" aria-describedby="${id}Expected ${id}Name">${text('panels.choose' + kind)}</button>
+                <bdi class="modal-copy" id="${id}Name">${text('shell.sessionMediaEmpty')}</bdi>
+            </div>`;
+        };
         const notice = persistence.mediaReference == null ? 'shell.sessionMediaNotice' : 'shell.sessionMediaCheckNotice';
         openModal(message('shell.sessionMediaTitle'), `<p class="notice">${text(notice)}</p>${needsVideo ? fileField('Video', project.fileName) : ''}${needsAudio ? fileField('Audio', project.audioName) : ''}<label class="design-check"><input type="checkbox" id="sessionMediaConfirmed">${text('shell.sessionMediaConfirmLabel')}</label><p id="sessionMediaStatus" role="status" aria-live="polite"></p>`, `<div class="modal-foot"><button class="button" id="cancelSessionMedia">${text('shell.cancel')}</button><button class="button primary" id="connectSessionMedia">${text('shell.sessionMediaConnect')}</button></div>`);
         const button = $('#connectSessionMedia'), status = $('#sessionMediaStatus'), check = $('#sessionMediaConfirmed');
@@ -23,6 +31,9 @@ export function createSessionMediaDialog({getProject, persistence, controller, q
         $('#cancelSessionMedia').onclick = () => { if (owns()) { replaced(); modal.close(); } };
         for (const [kind, needed] of [['Video', needsVideo], ['Audio', needsAudio]]) if (needed) {
             const input = $('#sessionMedia' + kind);
+            $('#sessionMedia' + kind + 'Choose').onclick = () => {
+                if (owns() && !blocked()) input.click();
+            };
             input.onchange = event => {
                 if (!owns()) return;
                 const file = event.target.files?.[0]; event.target.value = '';
@@ -50,7 +61,7 @@ export function createSessionMediaDialog({getProject, persistence, controller, q
             if (!result.ok) { setText(status, result.error?.messageKey || 'shell.sessionMediaFailed', result.error?.messageParams); return; }
             generation++; releaseFiles(); modal.close(); refresh(); toast(message('shell.sessionMediaConnected'));
         };
-        (needsVideo ? $('#sessionMediaVideo') : needsAudio ? $('#sessionMediaAudio') : check).focus();
+        (needsVideo ? $('#sessionMediaVideoChoose') : needsAudio ? $('#sessionMediaAudioChoose') : check).focus();
     }
     return {open};
 }

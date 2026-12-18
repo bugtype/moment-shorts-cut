@@ -251,6 +251,23 @@ dialog::backdrop {
   color:var(--supporting-text);
   line-height:1.9
 }
+.session-source {
+  display:grid;
+  grid-template-columns:auto minmax(0, 1fr);
+  align-items:center;
+  gap:7px 12px;
+  margin-bottom:12px;
+  overflow-wrap:anywhere
+}
+.session-source .panel-label {
+  grid-column:1 / -1;
+  color:var(--supporting-text);
+  font-size:12px;
+  margin-top:6px
+}
+.session-source .button {
+  min-height:40px
+}
 .modal-field {
   margin:18px 0;
   display:flex;

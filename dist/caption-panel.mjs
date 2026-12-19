@@ -1,6 +1,7 @@
 import { setText, setValidity, formatError, message } from './i18n.mjs';
 import { shiftCaptionTiming } from './core/caption-timing.mjs';
 import { createCaptionSearch } from './caption-search.mjs';
+import { bindComposition } from './composition-events.mjs';
 import { MAX_CAPTIONS } from './captions.mjs';
 import { splitCaptionText } from './caption-splitting.mjs';
 import { CAPTION_PAGE_SIZE, captionsPanelMarkup } from './panel-markup.mjs';
@@ -181,8 +182,8 @@ export function createCaptionPanel({
         $('#removeCaptionRange').onclick = event => {
             if (!composing && !event?.isComposing && event?.keyCode !== 229 && canTransformRows()) removeRange?.(page * CAPTION_PAGE_SIZE);
         };
-        target.oncompositionstart = () => { if (generation === renderGeneration) composing = true; };
-        target.oncompositionend = () => { if (generation === renderGeneration) composing = false; };
+        bindComposition(target, () => { if (generation === renderGeneration) composing = true; },
+            () => { if (generation === renderGeneration) composing = false; });
         search.bind();
         for (const [id, key] of [['captionShiftBasis', 'basis'], ['captionShiftDelta', 'delta']]) {
             const field = $('#' + id);

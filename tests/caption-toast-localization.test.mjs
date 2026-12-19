@@ -23,7 +23,7 @@ test('caught caption validation retains message metadata for a visible toast lan
     refresh() {}, toast: notice => notices.push(notice),
   });
   try {
-    panel.render({ innerHTML: '', querySelector: () => null }, {}, {});
+    panel.render(Object.assign(new EventTarget(), { innerHTML: '', querySelector: () => null }), {}, {});
     query('#captionShiftDelta').value = '';
     query('#captionShiftDelta').onchange();
     query('#shiftCaptionTiming').onclick();

@@ -1,4 +1,5 @@
 import {prepareCommand} from '../dist/core/commands.mjs';
+import {EventControl} from './fixtures/event-control.mjs';
 import { formatError } from '../dist/i18n.mjs';
 import test from 'node:test';
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ function fixture(count=101){
  project.duration=20000;project.clips=[{start:0,end:20000}];
  project.captions=Array.from({length:count},(_,i)=>({start:i,end:i+1,text:`찾기 ${i}`,basis:'source',timing:'estimated'}));
  const log=[],history=[],future=[];
- const target={querySelector:selector=>nodes.get(selector)||null,get innerHTML(){return html;},set innerHTML(value){
+ const target=new EventControl({querySelector:selector=>nodes.get(selector)||null,get innerHTML(){return html;},set innerHTML(value){
   html=value;nodes=new Map();
   const node=(selector,dataset={})=>{const n={setCustomValidity(value) { this.validationMessage = value; }, reportValidity() { return !this.validationMessage; }, attributes: {}, setAttribute(name, value) { this.attributes[name] = String(value); }, getAttribute(name) { return this.attributes[name] ?? null; }, removeAttribute(name) { delete this.attributes[name]; },dataset,value:'',focus(){if (!this.disabled) log.push(['focus',selector]);},scrollIntoView(){},setSelectionRange(a,b){log.push(['selection',selector,a,b]);}};nodes.set(selector,n);return n;};
   for(const match of value.matchAll(/<[^>]+\bid="([^"]+)"[^>]*>/g)) {
@@ -21,7 +22,7 @@ function fixture(count=101){
   for(const match of value.matchAll(/data-(caption-text|caption-start|caption-end|caption-keywords|caption-speaker|delete-caption)="(\d+)"/g)){
    const key=match[1].replace(/-([a-z])/g,(_,c)=>c.toUpperCase());node(`[data-${match[1]}="${match[2]}"]`,{[key]:match[2]});
   }
- }};
+ }});
  const query=selector=>nodes.get(selector)||null;
  const queryAll=selector=>[...nodes].filter(([key])=>key.startsWith(selector.slice(0,-1)+'=')).map(([,node])=>node);
  let panel;const render=()=>panel.render(target,{},{});

@@ -38,6 +38,14 @@ async function checkDrafts() {
   if ((await read()).start !== 2.125) throw new Error('Current trim draft did not apply');
   $('#undoButton').click();
   if ((await read()).start !== 1) throw new Error('Trim undo failed');
+  // Listeners belong to the shared panel root. Exercise a bubbling event
+  // from a real child input and repeat after reusing that root.
+  for (let visit = 0; visit < 2; visit++) {
+    $('[data-panel="captions"]').click();
+    await conflicts('#captionRows textarea');
+    $('[data-panel="settings"]').click();
+    await conflicts('#panelTrimEnd');
+  }
 }
 
 export async function checkInput(context, origin) {

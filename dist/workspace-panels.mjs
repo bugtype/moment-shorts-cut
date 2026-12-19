@@ -1,4 +1,5 @@
 import { createPendingInputCheck } from './pending-input.mjs';
+import { bindComposition } from './composition-events.mjs';
 import { timelineAtOutput } from './timeline-index.mjs';
 import { createPanelSheet } from './panel-sheet.mjs';
 import { captionSeekTime } from './caption-seek.mjs';
@@ -147,8 +148,7 @@ export function createWorkspacePanels(app) {
         const file = app.sources[fileKey], sourceURL = app.sources[urlKey], project = app.state;
         const button = $(id);
         let composing = false;
-        target.oncompositionstart = () => { composing = true; };
-        target.oncompositionend = () => { composing = false; };
+        bindComposition(target, () => { composing = true; }, () => { composing = false; });
         button.disabled = !app.mediaReady();
         button.onclick = event => {
             if (composing || event?.isComposing || event?.keyCode === 229 || generation !== renderGeneration ||
@@ -273,8 +273,8 @@ export function createWorkspacePanels(app) {
             const offsetInput = $('#audioOffset');
             const current = () => ownsAudio() && $('#audioOffset') === offsetInput && offsetInput.isConnected !== false;
             let composing = false;
-            offsetInput.oncompositionstart = () => { if (current()) composing = true; };
-            offsetInput.oncompositionend = () => { if (current()) composing = false; };
+            bindComposition(offsetInput, () => { if (current()) composing = true; },
+                () => { if (current()) composing = false; });
             pendingAudio = createPendingInputCheck(offsetInput, { current,
                 read: () => project.audioOffset / project.speed, composing: () => composing });
             offsetInput.onchange = event => {
@@ -319,6 +319,7 @@ export function createWorkspacePanels(app) {
         pendingAudio = null;
         const target = $('#panelContent');
         // This shared root outlives every panel; retire the previous mount's closures.
+        bindComposition(target);
         target.oncompositionstart = null;
         target.oncompositionend = null;
         if (app.panel === 'templates') {

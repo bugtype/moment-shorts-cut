@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { createAppFixture } from './fixtures/app.mjs';
 import assert from 'node:assert/strict';
 import { createCaptionPanel } from '../dist/caption-panel.mjs';
+import { EventControl } from './fixtures/event-control.mjs';
 import { createDemoProject } from '../dist/core/project.mjs';
 
 function fixture({ blocked = false } = {}) {
@@ -51,7 +52,7 @@ function fixture({ blocked = false } = {}) {
     },
     refresh: () => log.push('refresh'), toast: message => log.push(['toast', formatError(message)]),
   });
-  const target = { querySelector: () => ({ open: true }), innerHTML: '' };
+  const target = new EventControl({ querySelector: () => ({ open: true }), innerHTML: '' });
   const render = () => panel.render(target, { transcribing: false, hasAudio: false, transcriptionStatus: '' }, {
     design: () => log.push('design'), generate: () => log.push('generate'),
     download: format => log.push(['download', format]),

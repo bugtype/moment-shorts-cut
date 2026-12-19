@@ -356,7 +356,7 @@
   padding:0;
   text-indent:7px;
   background:#e9e0f0;
-  color:#8d719c;
+  color:#745486;
   font-size:8px;
   box-shadow:inset 0 0 0 1px var(--layer-border,#d9cce4);
   border-radius:3px;
@@ -368,12 +368,12 @@
 .title-track-block.credit {
   top:17px;
   background:#e4e9ed;
-  color:#7a8d9a;
+  color:#4e6576;
   --layer-border:#d2dce2
 }
 .empty-layer-track {
   font-size:9px;
-  color:#b1a88f;
+  color:#706453;
   display:block;
   padding:9px
 }

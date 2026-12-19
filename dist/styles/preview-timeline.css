@@ -246,7 +246,7 @@ input[type=range] {
 }
 .timeline-hint {
   font-size:9px;
-  color:#a2a89a;
+  color:var(--supporting-text);
   margin:auto 8px auto auto
 }
 .timeline-body {
@@ -273,7 +273,7 @@ input[type=range] {
   padding:0 11px;
   background:#fff;
   border-right:1px solid #f2f3ee;
-  color:#929a88;
+  color:var(--supporting-text);
   font-size:8px
 }
 .timeline-zoom-slot {
@@ -291,7 +291,7 @@ input[type=range] {
   border:1px solid #e3e7db;
   border-radius:5px;
   background:#fbfcf8;
-  color:#7d8874;
+  color:var(--supporting-text);
   font-size:8px;
   font-weight:600;
   font-variant-numeric:tabular-nums
@@ -330,7 +330,7 @@ input[type=range] {
   height:34px;
   position:relative;
   font-size:8px;
-  color:#adb2a4;
+  color:#656f5a;
   cursor:pointer;
   background:repeating-linear-gradient(90deg,#e9ede1 0,#e9ede1 1px,transparent 1px,transparent var(--ruler-tick,2.5%)) bottom/100% 5px no-repeat
 }
@@ -406,7 +406,7 @@ input[type=range] {
   top:0;
   height:100%;
   background:#f7ecd0;
-  color:#aa935b;
+  color:#755f2e;
   /* Horizontal borders and padding would impose a 12px minimum on short cues. */
   box-shadow:inset 0 0 0 1px #eadbb4;
   border-radius:4px;
@@ -428,14 +428,14 @@ input[type=range] {
   border:1px dashed #dce3d2;
   border-radius:4px;
   font-size:9px;
-  color:#a2ad94;
+  color:var(--supporting-text);
   text-align:left;
   padding:0 10px;
   background:#fafbf8
 }
 .audio-track.has-audio {
   background:repeating-linear-gradient(90deg,#cdded9 0,#cdded9 2px,#e7f0eb 2px,#e7f0eb 5px);
-  color:#526d61;
+  color:#39554a;
   border-style:solid
 }
 .playhead {

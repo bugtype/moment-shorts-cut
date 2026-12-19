@@ -76,6 +76,30 @@ test('shared primary and recording action text retains contrast in normal and ho
   assert.equal(declaration(shell, ':root', '--accent'), '#f86747');
 });
 
+test('timeline text stays readable on label, layer, caption and audio backgrounds', async () => {
+  const [shell, timeline, design, templates] = await Promise.all(
+    ['shell-library','preview-timeline','design','templates'].map(name =>
+      readFile(new URL('../dist/styles/' + name + '.css', import.meta.url), 'utf8')));
+  const foreground = (sheet, selector) => color(declaration(sheet, selector, 'color'), shell);
+  const background = (sheet, selector) => color(declaration(sheet, selector, 'background'), shell);
+  const rows = [
+    [timeline, '.timeline-hint', background(timeline, '.timeline')],
+    [timeline, '.ruler', background(timeline, '.timeline')],
+    [timeline, '.track-labels'], [timeline, '.timeline-zoom'],
+    [timeline, '.timeline-zoom:hover', background(shell, 'button:hover')],
+    [timeline, '.caption-block'], [timeline, '.audio-track'],
+    [design, '.title-track-block'], [design, '.title-track-block.credit'],
+    [templates, '.title-track-block.scene'], [design, '.empty-layer-track', background(design, '.title-track')],
+  ];
+  const stripes = declaration(timeline, '.audio-track.has-audio', 'background').match(/#[\da-f]{6}/gi);
+  assert.ok(stripes?.length >= 2);
+  for (const stripe of stripes) rows.push([timeline, '.audio-track.has-audio', stripe]);
+  for (const [sheet, selector, surface] of rows) {
+    const ratio = contrast(foreground(sheet, selector), surface || background(sheet, selector));
+    assert.ok(ratio >= 4.5, selector + ' contrast was ' + ratio);
+  }
+});
+
 test('shared keyboard and form focus indicators contrast with the audited light surfaces', async () => {
   const [shell, dialogs, workspace] = await Promise.all(['shell-library','inspector-dialogs','workspace-state']
     .map(name => readFile(new URL(`../dist/styles/${name}.css`, import.meta.url), 'utf8')));

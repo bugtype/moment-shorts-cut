@@ -54,6 +54,21 @@ async function checkDrafts() {
   await conflicts('[data-card="end"]');
   checkTab('#sceneText', '[data-effect-tab="motion"]');
   await edit('timeline.replace', {clips:[{start:1, end:5}, {start:1, end:5}]});
+  for (const [opener, control, action] of [
+    ['moveClipButton', 'clipMovePosition', 'ClipMove'],
+    ['duplicateClipRangeButton', 'duplicateRangeFirst', 'DuplicateRange'],
+    ['removeClipRangeButton', 'clipRangeLast', 'ClipRange'],
+    ['keepGapsButton', 'confirmKeepGaps', 'KeepGaps']
+  ]) {
+    $('#' + opener).click();
+    const field = $('#' + control);
+    fire(field, 'compositionstart');
+    $('#confirm' + action).click();
+    if (!$('#modal').open || !field.isConnected) throw new Error('Clip action during composition in ' + control);
+    fire(field, 'compositionend');
+    $('#cancel' + action).click();
+    if ($('#modal').open) throw new Error('Clip dialog stayed blocked after composition');
+  }
   $('[data-panel="settings"]').click();
   await conflicts('#panelTrimStart');
   const read = async () => (await edit('project.get')).project.clips[1];

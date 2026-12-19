@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import { clipSeekTime } from './clip-seek.mjs';
 import { text, message, setValidity } from './i18n.mjs';
@@ -28,9 +29,10 @@ export function createClipDuplicateDialog(app) {
         const first = $('#duplicateRangeFirst');
         const last = $('#duplicateRangeLast');
         const confirm = $('#confirmDuplicateRange');
-        let composing = null;
         first.value = last.value = String(selected + 1);
         const owns = () => generation === owner && app.modal.open && $('#confirmDuplicateRange') === confirm;
+        const inputs = [first, last];
+        const isComposing = trackComposition(inputs, owns);
         const valid = () => app.state === project && JSON.stringify(app.state) === signature &&
             app.selected === selected && app.panel === panel &&
             app.sources.videoFile === media[0] && app.sources.audioFile === media[1];
@@ -46,7 +48,7 @@ export function createClipDuplicateDialog(app) {
         app.modal.onclose = () => { if (!app.modal.open) invalidate(); };
         $('#cancelDuplicateRange').onclick = () => { if (owns()) close(); };
         confirm.onclick = event => {
-            if (!owns() || blocked() || composing || event?.isComposing || event?.keyCode === 229) return;
+            if (!owns() || blocked() || isComposing(event)) return;
             if (!valid()) { app.toast(message('panels.clipMoveStale')); return; }
             const start = first.value.trim() === '' ? NaN : Number(first.value);
             const end = last.value.trim() === '' ? NaN : Number(last.value);
@@ -68,12 +70,10 @@ export function createClipDuplicateDialog(app) {
             if (time !== null) app.seekTo(time);
             if (restore) focus();
         };
-        for (const input of [first, last]) {
-            input.oncompositionstart = () => { if (owns()) composing = input; };
-            input.oncompositionend = () => { if (owns() && composing === input) composing = null; };
+        for (const input of inputs) {
             input.oninput = () => { if (owns()) setValidity(first, ''); };
             input.onkeydown = event => {
-                if (!owns() || composing || dialogEnterBlocked(event)) return;
+                if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
                 event.preventDefault();
                 confirm.onclick(event);
             };

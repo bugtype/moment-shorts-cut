@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import { clipSeekTime } from './clip-seek.mjs';
 import {text, message, setValidity} from './i18n.mjs';
@@ -18,7 +19,8 @@ export function createClipRange(app) {
         app.modalOpen(message('panels.removeClipRange'), `<div class="time-fields"><div>${field('clipRangeFirst','panels.firstClip')}</div><div>${field('clipRangeLast','panels.lastClip')}</div></div>`, `<div class="modal-foot"><button class="button" id="cancelClipRange">${text('shell.cancel')}</button><button class="button primary" id="confirmClipRange">${text('panels.removeClipRangeConfirm')}</button></div>`);
         const first = $('#clipRangeFirst'), last = $('#clipRangeLast'), confirm = $('#confirmClipRange');
         const owns = () => generation === owner && app.modal.open && $('#confirmClipRange') === confirm;
-        let composing = null;
+        const inputs = [first, last];
+        const isComposing = trackComposition(inputs, owns);
         first.value = last.value = String(selected + 1);
         const invalidate = () => {
             if (generation === owner) generation++;
@@ -33,7 +35,7 @@ export function createClipRange(app) {
         const close = () => { invalidate(); app.modal.close(); restoreFocus(); };
         $('#cancelClipRange').onclick = () => { if (owns()) close(); };
         confirm.onclick = event => {
-            if (!owns() || blocked() || composing || event?.isComposing || event?.keyCode === 229) return;
+            if (!owns() || blocked() || isComposing(event)) return;
             if (app.state !== project || JSON.stringify(app.state) !== contents || app.selected !== selected || app.panel !== panel ||
                 app.sources.videoFile !== media[0] || app.sources.audioFile !== media[1]) {
                 app.toast(message('panels.clipMoveStale')); return;
@@ -54,12 +56,10 @@ export function createClipRange(app) {
             if (time !== null) app.seekTo(time);
             if (restore && !app.modal.open) restoreFocus();
         };
-        for (const input of [first,last]) {
-            input.oncompositionstart = () => { if (owns()) composing = input; };
-            input.oncompositionend = () => { if (owns() && composing === input) composing = null; };
+        for (const input of inputs) {
             input.oninput = () => { if (owns()) setValidity(first,''); };
             input.onkeydown = event => {
-                if (!owns() || composing || dialogEnterBlocked(event)) return;
+                if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
                 event.preventDefault(); confirm.onclick(event);
             };
         }

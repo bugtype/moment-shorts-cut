@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -62,7 +63,7 @@ test('controller restores focus to replacement Frame nodes only after final rend
  const {createClipRange}=await import('../dist/clip-range.mjs');
  const {createDemoProject}=await import('../dist/core/project.mjs');
  const nodes=new Map();let focused=null;
- const node=id=>({id,value:'',disabled:false,focus(){focused=this;},setAttribute(){},removeAttribute(){},setCustomValidity(){}});
+ const node=id=>new EventControl({id,value:'',disabled:false,focus(){focused=this;},setAttribute(){},removeAttribute(){},setCustomValidity(){}});
  const mount=(id)=>{const n=node(id);nodes.set('#'+id,n);return n;};
  const app={state:createDemoProject(),selected:1,panel:'settings',editorReady:true,sources:{},persistence:{restorePhase:'ready'},audioRecording:{},modal:{open:false,close(){this.open=false;}},query:selector=>nodes.get(selector)||null,
  modalOpen(){this.modal.open=true;for(const id of ['clipRangeFirst','clipRangeLast','confirmClipRange','cancelClipRange'])mount(id);},

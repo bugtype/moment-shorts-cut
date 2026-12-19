@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import { clipSeekTime } from './clip-seek.mjs';
 import {text, message, setValidity} from './i18n.mjs';
@@ -32,8 +33,8 @@ export function createClipMove(app) {
         const panel = app.panel, owner = ++generation;
         app.modalOpen(message('panels.moveClip'), `<label class="panel-label" for="clipMovePosition">${text('panels.clipDestination', {total:project.clips.length})}</label><input class="panel-input" id="clipMovePosition" type="number" min="1" max="${project.clips.length}" step="1" required>`, `<div class="modal-foot"><button class="button" id="cancelClipMove">${text('shell.cancel')}</button><button class="button primary" id="confirmClipMove">${text('panels.move')}</button></div>`);
         const input = $('#clipMovePosition'), confirm = $('#confirmClipMove');
-        let composing = false;
         const owns = () => owner === generation && app.modal.open && $('#confirmClipMove') === confirm;
+        const isComposing = trackComposition(input, owns);
         input.value = String(selected + 1);
         const invalidate = () => {
             if (generation === owner) generation++;
@@ -43,11 +44,9 @@ export function createClipMove(app) {
         app.modal.onclose = () => { if (!app.modal.open) invalidate(); };
         const close = () => { invalidate(); app.modal.close(); if (trigger?.id) $('#' + trigger.id)?.focus(); };
         $('#cancelClipMove').onclick = () => { if (owns()) close(); };
-        input.oncompositionstart = () => { composing = true; };
-        input.oncompositionend = () => { composing = false; };
         input.oninput = () => { if (owns()) setValidity(input, ''); };
         confirm.onclick = event => {
-            if (!owns() || composing || event?.isComposing || event?.keyCode === 229 || blocked()) return;
+            if (!owns() || isComposing(event) || blocked()) return;
             if (app.state !== project || app.selected !== selected || app.panel !== panel || JSON.stringify(app.state) !== contents ||
                 app.sources.videoFile !== media[0] || app.sources.audioFile !== media[1]) {
                 app.toast(message('panels.clipMoveStale')); return;
@@ -60,7 +59,7 @@ export function createClipMove(app) {
             if (move(position - 1) && owns()) close();
         };
         input.onkeydown = event => {
-            if (!owns() || composing || dialogEnterBlocked(event)) return;
+            if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
             event.preventDefault(); confirm.onclick(event);
         };
         input.focus();

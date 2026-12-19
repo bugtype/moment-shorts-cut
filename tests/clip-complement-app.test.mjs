@@ -51,3 +51,31 @@ test('successful compact commit restores focus to newly rendered action',async()
  Object.defineProperty(root,'innerHTML',{configurable:true,get:()=>markup,set:value=>{markup=value;current={focus(){f.doc.activeElement=this;}};}});
  original.onclick({});f.confirm();assert.notEqual(current,original);assert.equal(f.doc.activeElement,current);assert.equal(f.evaluate('selected'),0);assert.equal(f.evaluate('history.length'),1);
 });
+
+test('gap preview releases the shared modal listeners on close or replacement', async () => {
+ const f = await fixture();
+ const listeners = type => f.elementEvents.get('#modal').get(type) ?? new Set();
+ for (const exit of ['cancel', 'replace', 'close', 'confirm']) {
+  f.open();
+  const starts = listeners('compositionstart'), ends = listeners('compositionend');
+  assert.equal(starts.size, 1); assert.equal(ends.size, 1);
+  const before = f.evaluate('state');
+  for (const listener of starts) listener(new Event('compositionstart'));
+  f.confirm();
+  assert.deepEqual(f.evaluate('state'), before);
+  assert.equal(f.element('#modal').open, true);
+  for (const listener of ends) listener(new Event('compositionend'));
+  if (exit === 'cancel') f.element('#cancelKeepGaps').onclick();
+  if (exit === 'replace') {
+   vm.runInContext("modalOpen('Other', '')", f.context);
+   f.element('#modal').close();
+  }
+  if (exit === 'close') {
+   const modal = f.element('#modal');
+   modal.close(); modal.onclose();
+  }
+  if (exit === 'confirm') f.confirm();
+  assert.equal(starts.size, 0);
+  assert.equal(ends.size, 0);
+ }
+});

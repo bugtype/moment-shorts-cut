@@ -1,3 +1,4 @@
+import { bindComposition, trackComposition } from './composition-events.mjs';
 import {complementSourceClips} from './core/timeline-complement.mjs';
 import {outputDuration} from './core/project.mjs';
 import {text,message,formatError} from './i18n.mjs';
@@ -17,12 +18,16 @@ export function createClipComplementDialog(app) {
         const owner=++generation;
         app.modalOpen(message('panels.keepGaps'),`${text('panels.keepGapsWarning')}<p>${text('panels.keepGapsSummary',{count:clips.length,duration:decimalTime(outputDuration({...project,clips}))})}</p><div id="gapPreview"></div>`,
             `<div class="modal-foot"><button class="button" id="cancelKeepGaps">${text('shell.cancel')}</button><button class="button primary" id="confirmKeepGaps">${text('panels.keepGapsConfirm')}</button></div>`);
-        const confirm=$('#confirmKeepGaps');let page=0,composing=false,previewGeneration=0;
+        const confirm=$('#confirmKeepGaps');let page=0,previewGeneration=0;
         const owns=()=>generation===owner&&app.modal.open&&$('#confirmKeepGaps')===confirm;
+        const isComposing = trackComposition(app.modal, owns);
         const valid=()=>app.state===project&&JSON.stringify(app.state)===signature&&app.panel===panel&&app.selected===selected&&
             app.sources.videoFile===media[0]&&app.sources.audioFile===media[1];
         const invalidate=()=>{
-            if(generation===owner)generation++;
+            if (generation === owner) {
+                generation++;
+                bindComposition(app.modal);
+            }
             project=signature=media=clips=null;
         };
         const focus=()=>{if(!app.modal.open&&app.panel===panel)$('#'+trigger)?.focus();};
@@ -36,16 +41,15 @@ export function createClipComplementDialog(app) {
             if(clips.length<=20)return;
             for(const [id,delta] of [['previousGapPage',-1],['nextGapPage',1]]){
                 const button=$('#'+id);button.onclick=event=>{
-                    if(!owns()||!valid()||blocked()||composing||render!==previewGeneration||$('#'+id)!==button||event?.isComposing||event?.keyCode===229)return;
+                    if(!owns()||!valid()||blocked()||isComposing(event)||render!==previewGeneration||$('#'+id)!==button)return;
                     page=Math.max(0,Math.min(Math.ceil(clips.length/20)-1,page+delta));preview();
                     const preferred=$('#'+id);(preferred.disabled?$(delta>0?'#previousGapPage':'#nextGapPage'):preferred).focus();
                 };
             }
         };
         preview();
-        app.modal.oncompositionstart=()=>{if(owns())composing=true;};app.modal.oncompositionend=()=>{if(owns())composing=false;};
         confirm.onclick=event=>{
-            if(!owns()||blocked()||composing||event?.isComposing||event?.keyCode===229)return;
+            if(!owns()||blocked()||isComposing(event))return;
             if(!valid()){app.toast(message('panels.clipMoveStale'));return;}
             if(!app.runEditorCommand('timeline.replace',{clips}))return;
             app.selected=0;

@@ -90,8 +90,9 @@ async function checkShortCues(page) {
           throw new Error(selector + ' exceeds the duration of an 80 ms cue at width ' + window.innerWidth);
       }
     });
-    await page.evaluate(async () => {
-      for (const end of [0.001, 0.08, 11.8, 12]) {
+    const seek = page.locator('#seek');
+    for (const end of [0.001, 0.08, 11.999, 12]) {
+      await page.evaluate(async end => {
         const result = await window.moment.execute('timeline.replace', {clips:[{start:0, end}]});
         if (!result.ok) throw new Error(result.error.message);
         const ruler = document.querySelector('#ruler'), box = ruler.getBoundingClientRect();
@@ -106,8 +107,15 @@ async function checkShortCues(page) {
             throw new Error('Misaligned ruler label at ' + at + '%');
           right = rect.right;
         }
-      }
-    });
+      }, end);
+      await seek.press('Home');
+      await seek.press('ArrowRight');
+      const step = Number(await seek.inputValue());
+      if (step <= 0 || step >= end || (end >= 1 && step !== 0.01))
+        throw new Error('Unusable slider increment at ' + end);
+      await seek.press('End');
+      if (Number(await seek.inputValue()) !== end) throw new Error('Slider missed the end at ' + end);
+    }
   }
 }
 

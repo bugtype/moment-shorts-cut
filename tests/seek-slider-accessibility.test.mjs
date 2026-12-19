@@ -68,6 +68,42 @@ test('native range input remains in the pre-speed clock and preserves its node a
   } finally { resetLocale(); }
 });
 
+test('short and fractional ranges can reach the endpoint without accelerating arrow keys on long edits', async () => {
+  const f = await createAppFixture(), seek = f.element('#seek');
+  const edit = end => f.evaluate(`state.clips=[{start:0,end:${end}}];timelineCache=null;renderTimeline();seekTo(0);true`);
+  const key = (key, options = {}) => {
+    let handled = false;
+    seek.onkeydown({key, preventDefault() { handled = true; }, ...options});
+    return handled;
+  };
+  edit(.001);
+  assert.equal(seek.step, 'any');
+  assert.equal(key('ArrowRight'), false, 'native percentage steps stay small below one second');
+  edit(11.999);
+  assert.equal(seek.step, 'any');
+  seek.focus();
+  f.evaluate('state.speed=4;seekTo(11.995);true');
+  const before = f.evaluate('({state,history,future})');
+  assert.equal(key('ArrowRight'), true);
+  assert.equal(f.evaluate('current'), 11.999);
+  for (const [arrow, at] of [['ArrowDown',11.989],['ArrowUp',11.999],['ArrowLeft',11.989]]) {
+    assert.equal(key(arrow), true);
+    assert.ok(Math.abs(f.evaluate('current') - at) < 1e-10);
+  }
+  assert.equal(key('End'), false);
+  assert.equal(key('Home'), false);
+  for (const options of [{isComposing:true},{keyCode:229},{defaultPrevented:true},
+    {shiftKey:true},{altKey:true},{metaKey:true},{ctrlKey:true}]) assert.equal(key('ArrowLeft', options), false);
+  assert.ok(Math.abs(f.evaluate('current') - 11.989) < 1e-10);
+  assert.deepEqual(f.evaluate('({state,history,future})'), before);
+  assert.equal(f.doc.activeElement, seek);
+  for (const end of [1, 1.01, 4.15, 12]) {
+    edit(end);
+    assert.equal(seek.step, '0.01');
+    assert.equal(key('ArrowRight'), false);
+  }
+});
+
 test('paused locale changes translate the current description without replacing the slider or consuming drafts', async () => {
   const f = await createAppFixture();
   try {

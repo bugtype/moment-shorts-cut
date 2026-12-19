@@ -90,9 +90,24 @@ export function bindUi(app) {
         app.pause();
         app.seekTo(0);
     };
-    $('#seek').oninput = event => {
+    const seek = $('#seek');
+    const seekFromSlider = time => {
         app.pause();
-        app.seekTo(+event.target.value);
+        app.seekTo(time);
+    };
+    seek.oninput = event => seekFromSlider(+event.target.value);
+    seek.onkeydown = event => {
+        // step="any" uses percentage increments in browsers. Keep fine
+        // keyboard control on longer timelines with a fractional endpoint.
+        if (seek.step !== 'any' || +seek.max < 1 || event.defaultPrevented ||
+            event.isComposing || event.keyCode === 229 || event.altKey || event.shiftKey ||
+            event.ctrlKey || event.metaKey || app.exporting || app.modal.open) return;
+        const key = event.key;
+        const delta = key === 'ArrowRight' || key === 'ArrowUp' ? .01 :
+            key === 'ArrowLeft' || key === 'ArrowDown' ? -.01 : 0;
+        if (!delta) return;
+        event.preventDefault();
+        seekFromSlider(app.current + delta);
     };
     $('#muteButton').onclick = () => {
         app.muted = !app.muted;

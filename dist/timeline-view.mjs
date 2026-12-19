@@ -330,7 +330,11 @@ export function createTimelineView($, clock = () => performance.now()) {
 
     function render(state, len, { selected, thumbnail, hasAudio }) {
         renderLayers(state, len);
-        $('#seek').max = len;
+        const seek = $('#seek');
+        // A native centisecond grid can exclude the endpoint or even leave
+        // zero as its only valid value. Preserve the exact timeline range.
+        seek.step = len < 1 || Math.round(len * 100) / 100 !== len ? 'any' : '0.01';
+        seek.max = len;
         const videoTrack = $('#videoTrack');
         videoTrack.classList.toggle('demo-track', state.kind === 'demo' && !thumbnail);
         // One canvas JPEG can otherwise be repeated in the markup of 1,000 clips.

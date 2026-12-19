@@ -223,7 +223,9 @@ CLI/MCP can also [export the current composition as a portable template](docs/MC
 
 ### Navigate the preview
 
-The playback slider exposes a localized **output-time** value description using the same whole-second clock as the visible readout, including playback speed. Its native numeric range and seeking precision are unchanged; sub-second moves can share the same description. No live announcement region is added. Browser/screen-reader combinations still need separate verification.
+The playback slider describes the current **output time** and duration in the interface language, including playback speed. The readout uses whole seconds. Browser and screen-reader combinations still need separate verification.
+
+The slider follows the edited timeline before speed changes. Use `Home` and `End` to reach either endpoint, including fractional cuts. With the slider focused, arrow keys move 0.01 seconds on timelines of at least one second. Shorter timelines use the browser’s finer range controls.
 
 **Resizing while editing a panel:** when a docked desktop panel becomes a compact sheet, it stays open if focus is inside it. The existing input is not rebuilt or refocused; this does not commit or save its draft. Initial compact layouts and desktop-to-compact transitions with focus elsewhere leave it closed, and explicit closing still works.
 

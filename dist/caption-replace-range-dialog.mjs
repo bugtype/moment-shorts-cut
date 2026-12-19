@@ -9,8 +9,8 @@ export function createCaptionReplaceRangeDialog(app, blocked) {
     let generation = 0;
     function open({ find, replacement, index = 0, isCurrent }) {
         if (app.modal.open || blocked() || app.panel !== 'captions' || !app.state.captions.length) return;
-        const project = app.state, signature = JSON.stringify(project);
-        const media = [app.sources.videoFile, app.sources.audioFile];
+        let project = app.state, signature = JSON.stringify(project);
+        let media = [app.sources.videoFile, app.sources.audioFile];
         const owner = ++generation;
         const field = (id, key) => `<label class="panel-label" for="${id}">${text(key)}</label>` +
             `<input class="panel-input" id="${id}" type="number" min="1" max="${project.captions.length}" step="1" required>`;
@@ -29,7 +29,10 @@ export function createCaptionReplaceRangeDialog(app, blocked) {
         const isComposing = trackComposition(inputs, owns);
         const valid = () => isCurrent() && app.panel === 'captions' && app.state === project &&
             JSON.stringify(project) === signature && app.sources.videoFile === media[0] && app.sources.audioFile === media[1];
-        const invalidate = () => { if (generation === owner) generation++; };
+        const invalidate = () => {
+            if (owner === generation) generation++;
+            project = null; signature = null; media = null;
+        };
         const close = () => {
             invalidate(); app.modal.close();
             if (!app.modal.open && app.panel === 'captions') $('#replaceCaptionRange')?.focus();

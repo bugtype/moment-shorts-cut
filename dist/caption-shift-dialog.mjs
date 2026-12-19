@@ -12,9 +12,9 @@ export function createCaptionShiftDialog(app, blocked) {
 
     function open(index = 0) {
         if (app.modal.open || blocked() || app.panel !== 'captions' || !app.state.captions.length) return;
-        const project = app.state;
-        const contents = JSON.stringify(project);
-        const media = [app.sources.videoFile, app.sources.audioFile];
+        let project = app.state;
+        let contents = JSON.stringify(project);
+        let media = [app.sources.videoFile, app.sources.audioFile];
         const owner = ++generation;
         const rangeField = (id, label) => `<label class="panel-label" for="${id}">${text(label)}</label>` +
             `<input class="panel-input" id="${id}" type="number" min="1" max="${project.captions.length}" step="1" required>`;
@@ -44,7 +44,10 @@ export function createCaptionShiftDialog(app, blocked) {
         const owns = () => generation === owner && app.modal.open && $('#confirmShiftRange') === confirm;
         const inputs = [first, last, basis, delta];
         const isComposing = trackComposition(inputs, owns);
-        const invalidate = () => { if (generation === owner) generation++; };
+        const invalidate = () => {
+            if (owner === generation) generation++;
+            project = null; contents = null; media = null;
+        };
         const close = () => {
             invalidate();
             app.modal.close();

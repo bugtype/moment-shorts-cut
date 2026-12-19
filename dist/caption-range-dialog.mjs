@@ -9,8 +9,9 @@ export function createCaptionRangeDialog(app, blocked) {
     let generation = 0;
     function open(index = 0) {
         if (app.modal.open || blocked() || app.panel !== 'captions' || !app.state.captions.length) return;
-        const project = app.state, contents = JSON.stringify(project), owner = ++generation;
-        const media = [app.sources.videoFile, app.sources.audioFile];
+        const owner = ++generation;
+        let project = app.state, contents = JSON.stringify(project);
+        let media = [app.sources.videoFile, app.sources.audioFile];
         const field = (id, key) => `<label class="panel-label" for="${id}">${text(key)}</label><input class="panel-input" id="${id}" type="number" min="1" max="${project.captions.length}" step="1" required>`;
         app.modalOpen(message('panels.removeCaptionRange'), `<div class="time-fields"><div>${field('captionRangeFirst','panels.firstCaption')}</div><div>${field('captionRangeLast','panels.lastCaption')}</div></div>`, `<div class="modal-foot"><button class="button" id="cancelCaptionRange">${text('shell.cancel')}</button><button class="button primary" id="confirmCaptionRange">${text('panels.removeCaptionRangeConfirm')}</button></div>`);
         const first = $('#captionRangeFirst'), last = $('#captionRangeLast'), confirm = $('#confirmCaptionRange');
@@ -18,7 +19,10 @@ export function createCaptionRangeDialog(app, blocked) {
         const inputs = [first, last];
         const isComposing = trackComposition(inputs, owns);
         first.value = last.value = String(Math.max(0, Math.min(index, project.captions.length - 1)) + 1);
-        const invalidate = () => { if (owner === generation) generation++; };
+        const invalidate = () => {
+            if (owner === generation) generation++;
+            project = null; contents = null; media = null;
+        };
         app.modal.onreplace = invalidate;
         app.modal.onclose = () => { if (!app.modal.open) invalidate(); };
         $('#cancelCaptionRange').onclick = () => {

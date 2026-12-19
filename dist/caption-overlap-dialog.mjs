@@ -8,7 +8,7 @@ export function createCaptionOverlapDialog({getProject, getMedia, query: $, moda
     let generation = 0;
     function open() {
         if (blocked() || modal.open) return;
-        const project = getProject(), contents = JSON.stringify(project), media = getMedia();
+        let project = getProject(), contents = JSON.stringify(project), media = getMedia();
         let report;
         try { report = prepareCommand(project, 'captions.overlaps', {limit:20}).data; }
         catch (error) { toast(error?.messageKey ? error : error.message || message('shell.inspectFailed')); return; }
@@ -16,7 +16,12 @@ export function createCaptionOverlapDialog({getProject, getMedia, query: $, moda
         openModal(message('panels.captionOverlaps'), `<p class="modal-copy">${text('panels.overlapNotice')}</p><div id="captionOverlapResults" aria-live="polite"></div>`);
         const results = $('#captionOverlapResults');
         const owns = () => owner === generation && modal.open && $('#captionOverlapResults') === results;
-        modal.onclose = () => { if (owner === generation && !modal.open) generation++; };
+        const invalidate = () => {
+            if (owner === generation) generation++;
+            project = null; contents = null; media = null;
+        };
+        modal.onreplace = invalidate;
+        modal.onclose = () => { if (!modal.open) invalidate(); };
         results.innerHTML = `<p role="status">${text('panels.overlapCounts', {total:report.totalOccurrences, flagged:report.flaggedOccurrences, omitted:report.omittedOccurrences})}</p>` +
             (report.issues.length ? `<div class="caption-inspection-table"><table><thead><tr><th scope="col">${text('panels.overlapOutputRange')}</th><th scope="col">${text('panels.overlapCaptions')}</th><th scope="col">${text('panels.viewInVideo')}</th></tr></thead><tbody>` + report.issues.map((issue, index) =>
                 `<tr><td title="${decimalTime(issue.overlapStart)}–${decimalTime(issue.overlapEnd)}">${issue.overlapStart.toFixed(2)}–${issue.overlapEnd.toFixed(2)}</td><td><div class="panel-actions"><button class="button" id="overlapCaption${index}" ${attrs('aria-label','shell.editCaption',{index:issue.captionIndex+1})}>${text('panels.overlapCaptionIndex',{index:issue.captionIndex+1})}</button><button class="button" id="overlapOtherCaption${index}" ${attrs('aria-label','shell.editCaption',{index:issue.otherCaptionIndex+1})}>${text('panels.overlapCaptionIndex',{index:issue.otherCaptionIndex+1})}</button></div></td><td><button class="button" id="overlapOccurrence${index}" ${attrs('aria-label','panels.viewOverlap',{index:issue.occurrenceIndex+1})}>${text('shell.viewRange')}</button></td></tr>`
@@ -28,12 +33,12 @@ export function createCaptionOverlapDialog({getProject, getMedia, query: $, moda
                     if (!owns() || $(selector) !== button || event?.isComposing || event?.keyCode === 229) return;
                     if (getProject() !== project || JSON.stringify(getProject()) !== contents ||
                         getMedia().length !== media.length || getMedia().some((file,i) => file !== media[i])) {
-                        generation++; results.innerHTML = `<p role="status">${text('panels.overlapStale')}</p>`; return;
+                        invalidate(); results.innerHTML = `<p role="status">${text('panels.overlapStale')}</p>`; return;
                     }
                     if (blocked() || (move && seekBlocked())) { toast(message('shell.inspectBusy')); return; }
                     const time = move ? captionSeekTime(project, issue, issue.overlapStart * project.speed) : null;
                     if (move && time === null) { toast(message('panels.captionNavigationUnavailable')); return; }
-                    generation++; modal.close();
+                    invalidate(); modal.close();
                     if (move) { pause(); seek(time); }
                     focusCaption(captionIndex);
                 };

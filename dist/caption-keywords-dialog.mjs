@@ -11,14 +11,17 @@ export function createCaptionKeywordsDialog(app) {
     const blocked = () => metadataEditBlocked(app);
     function open() {
         if (!context() || app.modal.open || blocked()) return;
-        const project = app.state, contents = JSON.stringify(project);
-        const media = [app.sources.videoFile, app.sources.audioFile];
+        let project = app.state, contents = JSON.stringify(project);
+        let media = [app.sources.videoFile, app.sources.audioFile];
         app.modalOpen(message('keywords.clear'), `<p class="modal-copy">${text('keywords.confirm')}</p>`,
             `<div class="modal-foot"><button class="button" id="cancelClearKeywords">${text('shell.cancel')}</button>` +
             `<button class="button primary" id="confirmClearKeywords">${text('keywords.apply')}</button></div>`);
         const owner = ++generation, confirm = $('#confirmClearKeywords');
         const owns = () => generation === owner && app.modal.open && $('#confirmClearKeywords') === confirm;
-        const invalidate = () => { if (generation === owner) generation++; };
+        const invalidate = () => {
+            if (owner === generation) generation++;
+            project = null; contents = null; media = null;
+        };
         const close = () => {
             invalidate();
             app.modal.close();

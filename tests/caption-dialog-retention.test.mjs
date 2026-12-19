@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-for (const kind of ['range', 'shift', 'speaker', 'split', 'replace']) {
+for (const kind of ['range', 'shift', 'speaker', 'split', 'replace', 'keywords', 'overlap']) {
   test(`caption ${kind} dialogs release retired project and media`, () => {
     const fixture = fileURLToPath(new URL('./fixtures/caption-dialog-retention.mjs', import.meta.url));
     const runs = JSON.parse(execFileSync(process.execPath, ['--expose-gc', fixture, kind],

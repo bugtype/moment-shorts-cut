@@ -4,6 +4,8 @@ import { setImmediate } from 'node:timers/promises';
 import { createAppFixture } from './app.mjs';
 
 const dialogs = {
+  keywords: ['panelContent #clearKeywordEmphasis', 'ClearKeywords'],
+  overlap: ['inspectCaptionOverlaps', ''],
   range: ['removeCaptionRange', 'CaptionRange'],
   shift: ['shiftCaptionRange', 'ShiftRange'],
   speaker: ['assignSpeakerRange', 'SpeakerRange'],
@@ -29,18 +31,25 @@ async function setup(mode) {
     renderPanel();
     bind();
   `, f.context);
+  if (kind === 'keywords') {
+    vm.runInContext("state.globalKeywords = 'Caption'; textLayer = 'caption'; switchPanel('text')", f.context);
+  }
+  if (kind === 'overlap') {
+    vm.runInContext("state.captions.push({start:0.5, end:2, text:'Other'}); renderPanel()", f.context);
+  }
   const refs = vm.runInContext('[state, sources.videoFile, sources.audioFile].map(value => new WeakRef(value))', f.context);
   let retired;
   if (mode !== 'control') {
     f.element('#captionChunkSize').value = '18';
-    for (const [field, value] of [['captionFind', 'Caption'], ['captionReplacement', 'Updated']]) {
+    if (kind === 'replace') for (const [field, value] of [['captionFind', 'Caption'], ['captionReplacement', 'Updated']]) {
       f.element('#' + field).value = value;
       f.element('#' + field).oninput();
     }
     f.element('#' + opener).onclick({});
     const modal = f.element('#modal');
     if (!modal.open) throw new Error(kind + ' did not open');
-    retired = f.element('#confirm' + suffix).onclick;
+    retired = f.element(kind === 'overlap' ? '#overlapCaption0' : '#confirm' + suffix).onclick;
+    if (typeof retired !== 'function') throw new Error(kind + ' has no action');
     if (mode === 'cancel') f.element('#cancel' + suffix).onclick({});
     if (mode === 'replace') {
       vm.runInContext("modalOpen('Replacement', '')", f.context);
@@ -60,6 +69,7 @@ async function setup(mode) {
   if (mode !== 'active') {
     vm.runInContext('sources.setVideoFile = async () => {}', f.context);
     await vm.runInContext("loadVideo(new File(['new'], 'next.mp4', {type:'video/mp4'}))", f.context);
+    if (kind === 'keywords') vm.runInContext("textLayer = 'caption'; switchPanel('text')", f.context);
     retired?.({});
   }
   return {f, refs, retired, mode};
@@ -68,7 +78,10 @@ async function setup(mode) {
 // Keep both the app and old handlers alive. A closed dialog can stay mounted
 // for the entire next edit, but it must release the old project and File objects.
 const runs = [];
-for (const mode of ['control','active','cancel','native-close','replace','apply']) runs.push(await setup(mode));
+for (const mode of ['control','active','cancel','native-close','replace','apply']) {
+  if (mode === 'cancel' && kind === 'overlap') continue;
+  runs.push(await setup(mode));
+}
 for (let i = 0; i < 10; i++) { await setImmediate(); global.gc(); }
 console.log(JSON.stringify(runs.map(({f, refs, mode}) => ({
   mode, retained: Array.from(refs, ref => !!ref.deref()),

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-for (const mode of ['success', 'stale', 'null-blob', 'paint-error', 'encoder-error', 'download-error', 'pending', 'reentrant']) {
+for (const mode of ['success', 'stale', 'null-blob', 'paint-error', 'encoder-error', 'download-error', 'pending', 'reentrant',
+  'dialog-active', 'dialog-cancel', 'dialog-save', 'dialog-close', 'dialog-replace']) {
   test(`scene PNG export releases settled snapshot: ${mode}`, () => {
     const result = spawnSync(process.execPath, ['--expose-gc',
       fileURLToPath(new URL('./fixtures/scene-png-export-retention.mjs', import.meta.url)), mode],

@@ -11,11 +11,13 @@ export function createScenePngDialog(app, exporter) {
 
     function open(event) {
         if (app.panel !== 'settings' || app.modal.open || blocked() || event?.isComposing || event?.keyCode === 229) return;
-        const project = app.state, signature = JSON.stringify(project);
-        const media = [app.sources.videoFile, app.sources.audioFile];
+        let snapshot = {
+            project: app.state, signature: JSON.stringify(app.state),
+            video: app.sources.videoFile, audio: app.sources.audioFile,
+        };
         const owner = ++generation;
         const options = [720, 1080].map(quality => {
-            const { width, height } = outputDimensions(project.ratio, quality);
+            const { width, height } = outputDimensions(snapshot.project.ratio, quality);
             return `<option value="${quality}"${quality === 1080 ? ' selected' : ''}>${width} × ${height}</option>`;
         }).join('');
         app.modalOpen(message('scenePng.title'),
@@ -25,13 +27,19 @@ export function createScenePngDialog(app, exporter) {
         quality.value = '1080';
         const owns = () => owner === generation && app.modal.open && $('#saveScenePng') === save;
         const isComposing = trackComposition(quality, owns);
-        const valid = () => app.panel === 'settings' && app.state === project && JSON.stringify(app.state) === signature &&
-            app.sources.videoFile === media[0] && app.sources.audioFile === media[1];
-        const invalidate = () => { if (owner === generation) generation++; };
+        const valid = data => data && app.panel === 'settings' && app.state === data.project &&
+            JSON.stringify(app.state) === data.signature &&
+            app.sources.videoFile === data.video && app.sources.audioFile === data.audio;
+        const invalidate = () => {
+            if (owner === generation) generation++;
+            snapshot = null;
+        };
         const close = () => {
+            // Retain the snapshot only through the synchronous focus check.
+            const previous = snapshot;
             invalidate();
             app.modal.close();
-            if (!app.modal.open && valid()) $('#openScenePng')?.focus();
+            if (!app.modal.open && valid(previous)) $('#openScenePng')?.focus();
         };
         app.modal.onreplace = invalidate;
         app.modal.onclose = () => { if (!app.modal.open) invalidate(); };
@@ -40,7 +48,7 @@ export function createScenePngDialog(app, exporter) {
         };
         save.onclick = event => {
             if (!owns() || isComposing(event)) return;
-            if (!valid()) { app.toast(message('scenePng.stale')); return; }
+            if (!valid(snapshot)) { app.toast(message('scenePng.stale')); return; }
             if (blocked()) { app.toast(message('shell.scenePngUnavailable')); return; }
             if (exporter.save(Number(quality.value)) && owns()) close();
         };

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
+import { EventControl } from './event-control.mjs';
+import { createScenePngDialog } from '../../dist/scene-png-dialog.mjs';
 import { createScenePngExport } from '../../dist/scene-png-export.mjs';
 import { createDemoProject } from '../../dist/core/project.mjs';
 
@@ -30,8 +32,27 @@ const owner = createScenePngExport(app, {
     callback = fn;
   } }),
 });
-const started = owner.save(720);
-assert.equal(started, !['paint-error', 'encoder-error'].includes(mode));
+if (mode.startsWith('dialog-')) {
+  const controls = new Map();
+  app.panel = 'settings';
+  app.query = id => {
+    if (!controls.has(id)) controls.set(id, new EventControl({focus() {}}));
+    return controls.get(id);
+  };
+  app.modal = {open:false, close() { this.open = false; this.onclose?.(); }};
+  app.modalOpen = () => { app.modal.open = true; };
+  createScenePngDialog(app, owner).open();
+  assert.ok(app.modal.open);
+  if (mode === 'dialog-cancel') app.query('#cancelScenePng').onclick();
+  if (mode === 'dialog-save') app.query('#saveScenePng').onclick();
+  if (mode === 'dialog-close') app.modal.close();
+  if (mode === 'dialog-replace') app.modal.onreplace();
+  assert.equal(app.modal.open, ['dialog-active', 'dialog-replace'].includes(mode));
+  assert.equal(!!callback, mode === 'dialog-save');
+} else {
+  const started = owner.save(720);
+  assert.equal(started, !['paint-error', 'encoder-error'].includes(mode));
+}
 if (mode === 'stale') app.current++;
 if (callback && mode !== 'pending') {
   callback(mode === 'null-blob' ? null : new Blob(['png'], { type: 'image/png' }));
@@ -42,9 +63,10 @@ app.sources.videoFile = app.sources.audioFile = null;
 app.sampleRaster = {};
 for (let n = 0; n < 12; n++) { await setImmediate(); global.gc(); }
 const alive = Object.fromEntries(Object.entries(refs).map(([key, ref]) => [key, !!ref.deref()]));
-const retained = ['pending', 'reentrant'].includes(mode);
+const encoding = ['pending', 'reentrant'].includes(mode);
+const retained = encoding || mode === 'dialog-active';
 assert.deepEqual(alive, { project: retained, video: retained,
-  audio: retained, raster: retained });
+  audio: retained, raster: encoding });
 // Keep the actual application owner rooted through collection and assertion.
 assert.equal(typeof owner.save, 'function');
 console.log(JSON.stringify({ mode, alive }));

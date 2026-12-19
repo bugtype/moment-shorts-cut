@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bindPanelChoices} from '../dist/panel-choices.mjs';
@@ -12,7 +13,7 @@ function fixture() {
  f.root=root;
  f.mount=(pressed='b')=>{
   for(const node of f.nodes)node.isConnected=false;
-  f.nodes=['a','b'].map(value=>({dataset:{choice:value},ownerDocument:document,tagName:'BUTTON',
+  f.nodes=['a','b'].map(value=>new EventControl({dataset:{choice:value},ownerDocument:document,tagName:'BUTTON',
    disabled:false,hidden:false,isConnected:true,
    getAttribute:name=>name==='aria-pressed'?String(value===pressed):name==='data-choice'?value:null,
    closest:selector=>selector==='[hidden]'?null:null,

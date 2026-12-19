@@ -164,9 +164,9 @@ export function mountDesignPanel(root, api) {
     `<strong>${text('panels.vlogPreset')}</strong></button></div></div>`
   );
 
+  const isComposing = trackComposition(root);
   if (['title', 'credit', 'caption'].includes(layer)) {
     const button = root.querySelector('#openPosition');
-    const isComposing = trackComposition(root);
     button.onclick = event => {
       if (
         !isComposing(event) &&
@@ -191,12 +191,12 @@ export function mountDesignPanel(root, api) {
     key: 'textLayer',
     active: layer,
     select: api.select,
-    current: () => renderOwners.get(root) === owner && api.current?.() !== false && api.tabCurrent?.() !== false,
+    current: () => !isComposing() && renderOwners.get(root) === owner && api.current?.() !== false && api.tabCurrent?.() !== false,
     contextCurrent: () => api.current?.() !== false && api.tabCurrent?.() !== false
   });
   bindPanelChoices(root, {
     selector: '[data-caption-preset]', key: 'captionPreset', activate: api.captionStyle,
-    current: () => renderOwners.get(root) === owner && api.current?.() !== false &&
+    current: () => !isComposing() && renderOwners.get(root) === owner && api.current?.() !== false &&
       api.inputCurrent?.() !== false && api.tabCurrent?.() !== false,
     contextCurrent: () => api.current?.() !== false && api.inputCurrent?.() !== false && api.tabCurrent?.() !== false
   });

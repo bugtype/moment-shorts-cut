@@ -26,7 +26,7 @@ function freshControls(f) {
             removeDuplicate: () => nodes.delete('#duplicateSceneCard')
         });
         function makeButton(id, disabled, key = '#' + id) {
-            return {
+            return new EventControl({
                 id, disabled,
                 get isConnected() {
                     return dom.connected && controls === target && nodes.get(key) === this;
@@ -37,7 +37,7 @@ function freshControls(f) {
                     f.doc.activeElement = this;
                     dom.focusCalls.push({ target: this, options });
                 }
-            };
+            });
         }
         let markup = '';
         Object.defineProperty(target, 'innerHTML', {

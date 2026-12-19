@@ -1,3 +1,4 @@
+import { bindComposition } from './composition-events.mjs';
 // Keep native button activation; expose selection in markup and restore only
 // focus that the synchronous panel remount displaced. No tab/radio key model.
 export function bindPanelChoices(root, {selector, key, activate, current, contextCurrent}) {
@@ -8,8 +9,9 @@ export function bindPanelChoices(root, {selector, key, activate, current, contex
     const owns = button => current() && available(button) &&
         [...root.querySelectorAll(selector)].includes(button);
     for (const button of buttons) {
-        button.oncompositionstart = () => { if (owns(button)) composing = true; };
-        button.oncompositionend = () => { composing = false; };
+        bindComposition(button,
+            () => { if (owns(button)) composing = true; },
+            () => { composing = false; });
         button.onclick = event => {
             if (!owns(button) || composing || event?.isComposing || event?.keyCode === 229 || event?.defaultPrevented) return;
             const document = root.ownerDocument, focused = document?.activeElement === button;

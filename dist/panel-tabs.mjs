@@ -1,3 +1,4 @@
+import { bindComposition } from './composition-events.mjs';
 // Automatic tab activation is local navigation, never a project edit or seek.
 export function bindPanelTabs(root, { selector, key, active, select, current, contextCurrent = () => true }) {
     const tabs = [...root.querySelectorAll(selector)];
@@ -15,8 +16,9 @@ export function bindPanelTabs(root, { selector, key, active, select, current, co
         }
     }
     for (const button of tabs) {
-        button.oncompositionstart = () => { if (owns(button)) composing = true; };
-        button.oncompositionend = () => { composing = false; };
+        bindComposition(button,
+            () => { if (owns(button)) composing = true; },
+            () => { composing = false; });
         button.onclick = event => {
             if (!owns(button) || ignored(event)) return;
             activate(button, true);

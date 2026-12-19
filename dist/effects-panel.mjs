@@ -39,6 +39,7 @@ export function mountEffectsPanel(root, api) {
     )).join('')}`
   );
   const target = root.querySelector('#effectControls');
+  const isComposing = trackComposition(target);
 
   if (tab === 'motion') {
     target.innerHTML = (
@@ -185,12 +186,11 @@ export function mountEffectsPanel(root, api) {
     target.querySelector('#toggleSceneLayers').onclick = api.toggleAll;
     bindPanelChoices(root, {
       selector: '[data-scene-select]', key: 'sceneSelect', activate: api.select,
-      current: () => renderOwners.get(root) === owner && root.querySelector('#effectControls') === target &&
+      current: () => !isComposing() && renderOwners.get(root) === owner && root.querySelector('#effectControls') === target &&
         api.current?.() !== false && api.inputCurrent?.() !== false && api.tabCurrent?.() !== false,
       contextCurrent: () => api.current?.() !== false && api.tabCurrent?.() !== false
     });
     if (card) {
-      const isComposing = trackComposition(target);
       const position = target.querySelector('#openCardPosition');
       position.onclick = event => {
         if (
@@ -348,7 +348,7 @@ export function mountEffectsPanel(root, api) {
     key: 'effectTab',
     active: tab,
     select: api.changeTab,
-    current: () => renderOwners.get(root) === owner && api.current?.() !== false && api.tabCurrent?.() !== false,
+    current: () => !isComposing() && renderOwners.get(root) === owner && api.current?.() !== false && api.tabCurrent?.() !== false,
     contextCurrent: () => api.current?.() !== false && api.tabCurrent?.() !== false
   });
   return () => pending.some(check => check());

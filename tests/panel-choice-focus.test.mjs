@@ -13,13 +13,13 @@ function freshChoices(f) {
   function parse(markup, owner) {
     return [...markup.matchAll(/<button\b[^>]*data-(caption-preset|scene-select)="([^"]+)"[^>]*>/g)].map(([tag, kind, value]) => {
       const attributes = new Map([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, key, text]) => [key, text]));
-      return { dataset: { [kind === 'caption-preset' ? 'captionPreset' : 'sceneSelect']: value }, disabled: false,
+      return new EventControl({ dataset: { [kind === 'caption-preset' ? 'captionPreset' : 'sceneSelect']: value }, disabled: false,
         ownerDocument: f.doc,
         get isConnected() { return root.isConnected && generation === owner && buttons.includes(this); },
         getAttribute: key => attributes.get(key) ?? null,
         setAttribute: (key, value) => attributes.set(key, String(value)),
         focus() { assert.equal(this.isConnected, true); f.doc.activeElement = this; focusCalls.push(this); }
-      };
+      });
     });
   }
   const matching = selector => buttons.filter(b => selector === '[data-caption-preset]' ? b.dataset.captionPreset : selector === '[data-scene-select]' ? b.dataset.sceneSelect : false);
@@ -93,6 +93,9 @@ for (const kind of ['caption', 'scene']) {
     const before = snapshot(f);
     button.onclick({ isComposing: true }); assert.deepEqual(snapshot(f), before);
     button.onclick({ keyCode: 229 }); assert.deepEqual(snapshot(f), before);
+    button.dispatchEvent(new Event('compositionstart'));
+    button.onclick({}); assert.deepEqual(snapshot(f), before);
+    button.dispatchEvent(new Event('compositionend'));
     vm.runInContext("modalOpen('Other','Other')", f.context);
     button.onclick({}); assert.deepEqual(snapshot(f), before);
   });

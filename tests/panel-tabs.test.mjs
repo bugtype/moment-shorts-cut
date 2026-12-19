@@ -20,12 +20,12 @@ function mountedRoot(focused) {
             nodes = new Map();
             tabs = [...html.matchAll(/<button\b([^>]*role="tab"[^>]*)>/g)].map(([, attributes]) => {
                 const attrs = Object.fromEntries([...attributes.matchAll(/([\w-]+)="([^"]*)"/g)].map(match => [match[1], match[2]]));
-                const tab = {
+                const tab = new EventControl({
                     attrs, dataset: {}, tagName: 'BUTTON',
                     getAttribute(name) { return attrs[name] ?? null; },
                     closest() { return this; },
                     focus() { assert.notEqual(this.detached, true); focused.push(this); }
-                };
+                });
                 if (attrs['data-text-layer']) tab.dataset.textLayer = attrs['data-text-layer'];
                 if (attrs['data-effect-tab']) tab.dataset.effectTab = attrs['data-effect-tab'];
                 return tab;
@@ -94,9 +94,9 @@ for (const domain of ['text', 'effects']) {
             assert.equal(key(button, 'ArrowRight', extra).prevented, false);
             button.onclick(extra);
         }
-        button.oncompositionstart();
+        button.dispatchEvent(new Event('compositionstart'));
         assert.equal(key(button, 'End').prevented, false);
-        button.oncompositionend();
+        button.dispatchEvent(new Event('compositionend'));
         f.invalidate();
         key(button, 'End');
         button.onclick();

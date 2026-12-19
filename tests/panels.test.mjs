@@ -48,7 +48,7 @@ test('design and effects panel controls and hierarchy', () => {
   // Primary controls precede composition presets; moving markup keeps existing actions intact.
   const panelActions=[];
   for(const layer of ['title','caption','credit','frame']){
-   const layerButtons=['title','caption','credit','frame'].map(textLayer=>({dataset:{textLayer}, getAttribute(name) { return name==='aria-selected' ? String(textLayer===layer) : null; }, focus() {}}));
+   const layerButtons=['title','caption','credit','frame'].map(textLayer=>new EventControl({dataset:{textLayer}, getAttribute(name) { return name==='aria-selected' ? String(textLayer===layer) : null; }, focus() {}}));
    const presetButtons=['reference','punch','clean'].map(layoutPreset=>({dataset:{layoutPreset}}));
    const links=Object.fromEntries(['#openTemplateGallery','#openCaptionEditor','#openScreenEditor','#openPosition'].map(id=>[id,{}]));
    const root=panelRoot({'[data-text-layer]':layerButtons,'[data-layout-preset]':presetButtons},links);
@@ -69,7 +69,7 @@ test('design and effects panel controls and hierarchy', () => {
   }
   assert.deepEqual(panelActions,[['preset','reference'],['preset','punch'],['preset','clean'],['navigate','templates'],['navigate','captions'],['navigate','settings']]);
   for(const tab of ['cards','motion']){
-   const tabs=['cards','motion'].map(effectTab=>({dataset:{effectTab}, getAttribute(name) { return name==='aria-selected' ? String(effectTab===tab) : null; }, focus() {}})),selected=[];
+   const tabs=['cards','motion'].map(effectTab=>new EventControl({dataset:{effectTab}, getAttribute(name) { return name==='aria-selected' ? String(effectTab===tab) : null; }, focus() {}})),selected=[];
    const root=panelRoot({'[data-effect-tab]':tabs},{'#effectControls':tab==='cards'?cardRoot:panelRoot({},{'#resetEffects':{}})});
    mountEffectsPanel(root,{state:panelProject,total:12,tab,selected:testCard.id,input:panelRanges.bind,changeTab(value){selected.push(value);}});
    assert.match(root.innerHTML,/<h1 class="panel-heading"><span[^>]*>연출<\/span><\/h1><div class="layer-tabs" role="tablist" aria-label="연출 도구"[^>]*>/);

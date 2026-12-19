@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import { prepareCommand } from './core/commands.mjs';
 import { text, mark, t, message, setValidity, formatError } from './i18n.mjs';
@@ -40,8 +41,9 @@ export function createCaptionShiftDialog(app, blocked) {
         first.value = last.value = String(Math.max(0, Math.min(index, project.captions.length - 1)) + 1);
         basis.value = 'source';
         delta.value = '0';
-        let composing = null;
         const owns = () => generation === owner && app.modal.open && $('#confirmShiftRange') === confirm;
+        const inputs = [first, last, basis, delta];
+        const isComposing = trackComposition(inputs, owns);
         const invalidate = () => { if (generation === owner) generation++; };
         const close = () => {
             invalidate();
@@ -53,7 +55,7 @@ export function createCaptionShiftDialog(app, blocked) {
         $('#cancelShiftRange').onclick = () => { if (owns()) close(); };
 
         confirm.onclick = event => {
-            if (!owns() || blocked() || composing || event?.isComposing || event?.keyCode === 229) return;
+            if (!owns() || blocked() || isComposing(event)) return;
             if (app.state !== project || JSON.stringify(app.state) !== contents || app.panel !== 'captions' ||
                 app.sources.videoFile !== media[0] || app.sources.audioFile !== media[1]) {
                 app.toast(message('panels.captionRangeStale'));
@@ -84,16 +86,14 @@ export function createCaptionShiftDialog(app, blocked) {
             }
         };
 
-        for (const input of [first, last, basis, delta]) {
-            input.oncompositionstart = () => { if (owns()) composing = input; };
-            input.oncompositionend = () => { if (owns() && composing === input) composing = null; };
+        for (const input of inputs) {
             input.oninput = () => {
                 if (owns()) { setValidity(first, ''); setValidity(delta, ''); }
             };
             // Preserve native select activation; only the numeric fields submit on Enter.
             if (input === basis) continue;
             input.onkeydown = event => {
-                if (!owns() || composing || dialogEnterBlocked(event)) return;
+                if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
                 event.preventDefault();
                 confirm.onclick(event);
             };

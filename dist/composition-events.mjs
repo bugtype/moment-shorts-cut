@@ -16,9 +16,12 @@ export function bindComposition(target, start, end) {
 }
 
 export function trackComposition(target, current = () => true) {
-    let active = false;
-    bindComposition(target,
-        () => { if (current()) active = true; },
-        () => { if (current()) active = false; });
-    return event => active || !!event?.isComposing || event?.keyCode === 229;
+    let active = null;
+    // A late end from the previous field must not unlock the current one.
+    for (const input of Array.isArray(target) ? target : [target]) {
+        bindComposition(input,
+            () => { if (current()) active = input; },
+            () => { if (current() && active === input) active = null; });
+    }
+    return event => active !== null || !!event?.isComposing || event?.keyCode === 229;
 }

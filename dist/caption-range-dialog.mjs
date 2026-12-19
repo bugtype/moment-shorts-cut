@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import {text, message, setValidity} from './i18n.mjs';
 import { readCaptionRangeInputs } from './caption-range-inputs.mjs';
@@ -14,7 +15,8 @@ export function createCaptionRangeDialog(app, blocked) {
         app.modalOpen(message('panels.removeCaptionRange'), `<div class="time-fields"><div>${field('captionRangeFirst','panels.firstCaption')}</div><div>${field('captionRangeLast','panels.lastCaption')}</div></div>`, `<div class="modal-foot"><button class="button" id="cancelCaptionRange">${text('shell.cancel')}</button><button class="button primary" id="confirmCaptionRange">${text('panels.removeCaptionRangeConfirm')}</button></div>`);
         const first = $('#captionRangeFirst'), last = $('#captionRangeLast'), confirm = $('#confirmCaptionRange');
         const owns = () => owner === generation && app.modal.open && $('#confirmCaptionRange') === confirm;
-        let composing = null;
+        const inputs = [first, last];
+        const isComposing = trackComposition(inputs, owns);
         first.value = last.value = String(Math.max(0, Math.min(index, project.captions.length - 1)) + 1);
         const invalidate = () => { if (owner === generation) generation++; };
         app.modal.onreplace = invalidate;
@@ -25,7 +27,7 @@ export function createCaptionRangeDialog(app, blocked) {
             if (app.panel === 'captions') $('#removeCaptionRange')?.focus();
         };
         confirm.onclick = event => {
-            if (!owns() || blocked() || composing || event?.isComposing || event?.keyCode === 229) return;
+            if (!owns() || blocked() || isComposing(event)) return;
             if (app.panel !== 'captions' || app.state !== project || JSON.stringify(app.state) !== contents ||
                 app.sources.videoFile !== media[0] || app.sources.audioFile !== media[1]) {
                 app.toast(message('panels.captionRangeStale')); return;
@@ -39,12 +41,10 @@ export function createCaptionRangeDialog(app, blocked) {
             if (app.state.captions.length) app.focusCaption(Math.min(start - 1, app.state.captions.length - 1));
             else $('#addCaption')?.focus();
         };
-        for (const input of [first,last]) {
-            input.oncompositionstart = () => { if (owns()) composing = input; };
-            input.oncompositionend = () => { if (owns() && composing === input) composing = null; };
+        for (const input of inputs) {
             input.oninput = () => { if (owns()) setValidity(first, ''); };
             input.onkeydown = event => {
-                if (!owns() || composing || dialogEnterBlocked(event)) return;
+                if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
                 event.preventDefault(); confirm.onclick(event);
             };
         }

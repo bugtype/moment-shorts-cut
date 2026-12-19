@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import { inspectCaptionTextReplacement } from './core/caption-text.mjs';
 import { text, message, setText, setValidity, formatError } from './i18n.mjs';
@@ -23,8 +24,9 @@ export function createCaptionReplaceRangeDialog(app, blocked) {
         $('#rangeFind').value = find;
         $('#rangeReplacement').value = replacement;
         first.value = last.value = String(Math.max(0, Math.min(index, project.captions.length - 1)) + 1);
-        let composing = false;
         const owns = () => owner === generation && app.modal.open && $('#confirmReplaceRange') === confirm;
+        const inputs = [first, last];
+        const isComposing = trackComposition(inputs, owns);
         const valid = () => isCurrent() && app.panel === 'captions' && app.state === project &&
             JSON.stringify(project) === signature && app.sources.videoFile === media[0] && app.sources.audioFile === media[1];
         const invalidate = () => { if (generation === owner) generation++; };
@@ -59,7 +61,7 @@ export function createCaptionReplaceRangeDialog(app, blocked) {
         app.modal.onclose = () => { if (!app.modal.open) invalidate(); };
         $('#cancelReplaceRange').onclick = () => { if (owns()) close(); };
         confirm.onclick = event => {
-            if (!owns() || blocked() || composing || event?.isComposing || event?.keyCode === 229) return;
+            if (!owns() || blocked() || isComposing(event)) return;
             if (!valid()) { app.toast(message('panels.captionRangeStale')); return; }
             const options = args();
             if (!options) {
@@ -72,12 +74,10 @@ export function createCaptionReplaceRangeDialog(app, blocked) {
                 if (app.runEditorCommand('captions.text.replace', options) && owns()) close();
             } catch (error) { app.toast(error.messageKey ? error : formatError(error)); }
         };
-        for (const input of [first, last]) {
-            input.oncompositionstart = () => { if (owns()) composing = true; };
-            input.oncompositionend = () => { if (owns()) composing = false; };
+        for (const input of inputs) {
             input.oninput = () => { if (owns()) { setValidity(first, ''); preview(); } };
             input.onkeydown = event => {
-                if (!owns() || composing || dialogEnterBlocked(event)) return;
+                if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
                 event.preventDefault(); confirm.onclick(event);
             };
         }

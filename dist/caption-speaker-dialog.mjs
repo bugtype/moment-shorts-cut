@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import { prepareCommand } from './core/commands.mjs';
 import { text, mark, t, message, setValidity, formatError } from './i18n.mjs';
@@ -35,8 +36,9 @@ export function createCaptionSpeakerDialog(app, blocked) {
         const confirm = $('#confirmSpeakerRange');
         first.value = last.value = String(Math.max(0, Math.min(index, project.captions.length - 1)) + 1);
         speaker.value = project.captions[Number(first.value) - 1].speaker || '';
-        let composing = null;
         const owns = () => generation === owner && app.modal.open && $('#confirmSpeakerRange') === confirm;
+        const inputs = [first, last, speaker];
+        const isComposing = trackComposition(inputs, owns);
         const invalidate = () => { if (generation === owner) generation++; };
         const close = () => {
             invalidate();
@@ -46,11 +48,11 @@ export function createCaptionSpeakerDialog(app, blocked) {
         app.modal.onreplace = invalidate;
         app.modal.onclose = () => { if (!app.modal.open) invalidate(); };
         $('#cancelSpeakerRange').onclick = event => {
-            if (owns() && !composing && !event?.isComposing && event?.keyCode !== 229) close();
+            if (owns() && !isComposing(event)) close();
         };
 
         confirm.onclick = event => {
-            if (!owns() || blocked() || composing || event?.isComposing || event?.keyCode === 229) return;
+            if (!owns() || blocked() || isComposing(event)) return;
             if (app.state !== project || JSON.stringify(app.state) !== contents || app.panel !== 'captions' ||
                 app.sources.videoFile !== media[0] || app.sources.audioFile !== media[1]) {
                 app.toast(message('panels.captionRangeStale'));
@@ -74,16 +76,14 @@ export function createCaptionSpeakerDialog(app, blocked) {
             }
         };
 
-        for (const input of [first, last, speaker]) {
-            input.oncompositionstart = () => { if (owns()) composing = input; };
-            input.oncompositionend = () => { if (owns() && composing === input) composing = null; };
+        for (const input of inputs) {
             input.oninput = () => {
                 if (owns()) setValidity(first, '');
             };
             // Preserve native select activation; only the numeric fields submit on Enter.
             if (input === speaker) continue;
             input.onkeydown = event => {
-                if (!owns() || composing || dialogEnterBlocked(event)) return;
+                if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
                 event.preventDefault();
                 confirm.onclick(event);
             };

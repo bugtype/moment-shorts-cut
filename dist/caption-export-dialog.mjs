@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import {text, message, setValidity} from './i18n.mjs';
 import { readCaptionRangeInputs } from './caption-range-inputs.mjs';
@@ -16,6 +17,8 @@ export function createCaptionExportDialog(app, blocked) {
         app.modalOpen(message('panels.captionExportRangeTitle'), `<div class="time-fields"><div>${field('captionExportFirst','panels.captionExportFirst')}</div><div>${field('captionExportLast','panels.captionExportLast')}</div></div><p class="tiny-note">${text('panels.captionExportRangeNote')}</p>`, `<div class="modal-foot"><button class="button" id="cancelCaptionExport">${text('shell.cancel')}</button><button class="button primary" id="confirmCaptionExport">${text('panels.save')}</button></div>`);
         const first = $('#captionExportFirst'), last = $('#captionExportLast'), confirm = $('#confirmCaptionExport');
         const owns = () => owner === generation && app.modal.open && $('#confirmCaptionExport') === confirm;
+        const inputs = [first, last];
+        const isComposing = trackComposition(inputs, owns);
         const invalidate = () => {
             if (owner === generation) generation++;
             // Mounted dialog handlers must release retired project and media captures.
@@ -25,13 +28,12 @@ export function createCaptionExportDialog(app, blocked) {
             invalidate(); app.modal.close();
             if (app.panel === 'captions') $('#downloadCaptions')?.focus();
         };
-        let composing = null;
         first.value = last.value = String(Math.max(0, Math.min(index, project.captions.length - 1)) + 1);
         app.modal.onreplace = invalidate;
         app.modal.onclose = () => { if (!app.modal.open) invalidate(); };
         $('#cancelCaptionExport').onclick = () => { if (owns()) close(); };
         confirm.onclick = event => {
-            if (!owns() || blocked() || composing || event?.isComposing || event?.keyCode === 229) return;
+            if (!owns() || blocked() || isComposing(event)) return;
             if (app.panel !== 'captions' || app.state !== project || JSON.stringify(app.state) !== contents ||
                 app.sources.videoFile !== media[0] || app.sources.audioFile !== media[1]) {
                 app.toast(message('panels.captionRangeStale')); return;
@@ -41,12 +43,10 @@ export function createCaptionExportDialog(app, blocked) {
             const { start, end } = range;
             if (app.downloadSubtitles(format, {captionIndex:start - 1, count:end - start + 1}) === true && owns()) close();
         };
-        for (const input of [first,last]) {
-            input.oncompositionstart = () => { if (owns()) composing = input; };
-            input.oncompositionend = () => { if (owns() && composing === input) composing = null; };
+        for (const input of inputs) {
             input.oninput = () => { if (owns()) setValidity(first, ''); };
             input.onkeydown = event => {
-                if (!owns() || composing || dialogEnterBlocked(event)) return;
+                if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
                 event.preventDefault(); confirm.onclick(event);
             };
         }

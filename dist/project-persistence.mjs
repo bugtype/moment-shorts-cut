@@ -184,9 +184,13 @@ export function createProjectPersistence({ store, sources, getProject, replacePr
     function queueMedia() {
         // A requested deletion still needs a retry when no files remain attached.
         pendingMediaWrite = true;
-        const saving = persistence.pendingSave = store.setMedia(sources.videoFile, sources.audioFile);
+        // Opening the database or waiting for a previous transaction can
+        // outlast another tab's save. Check again before touching either file.
+        const revision = saveRevision;
+        const saving = persistence.pendingSave = store.setMedia(sources.videoFile, sources.audioFile, () =>
+            revision === saveRevision && storageChanged() && !conflict && !readBlocked);
         saving.then(() => {
-            if (persistence.pendingSave === saving) pendingMediaWrite = false;
+            if (persistence.pendingSave === saving && revision === saveRevision) pendingMediaWrite = false;
         }, () => {
             if (persistence.pendingSave === saving && !conflict && !readBlocked && !recoveryBlocked(false))
                 saveStatus(msg('errors.mediaSave'), false);

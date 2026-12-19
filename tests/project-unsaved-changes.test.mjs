@@ -340,6 +340,49 @@ async function persistenceFixture(raw = null, files = {}) {
     project:() => project, dirty:() => persistence.hasUnsavedChanges?.() ?? false};
 }
 
+for (const action of ['replace', 'delete', 'explicit save']) {
+  test(`a queued ${action} checks for other tabs again immediately before opening a media transaction`, async () => {
+    const f = await persistenceFixture();
+    if (action !== 'delete') f.sources.audioFile = new File(['local'], 'voice.wav');
+    f.project().name = 'Local';
+    const saving = action === 'explicit save' ? f.persistence.saveProject(true) : f.persistence.persistMedia();
+    // A different tab commits while this tab is waiting on the queue or the database.
+    // The storage event has not yet reached this tab.
+    const other = new File(['remote'], 'voice.wav');
+    f.storage.records.set('audio', other);
+    f.native.raw = JSON.stringify({...createDemoProject(), name:'Remote', audioName:other.name});
+    await f.persistence.pendingSave;
+    await saving;
+    assert.deepEqual(f.storage.attempts, []);
+    assert.equal(f.storage.records.get('audio'), other);
+    assert.equal(f.statuses.at(-1)[0].messageKey, 'errors.saveConflict');
+    assert.equal(f.dirty(), true);
+    await f.persistence.saveProject();
+    assert.equal(JSON.parse(f.native.raw).name, 'Remote');
+    assert.deepEqual(f.writes, []);
+  });
+}
+
+test('an unreadable settings record at the front of the queue keeps a pending removal retryable', async () => {
+  const audio = new File(['voice'], 'voice.wav');
+  const raw = JSON.stringify({...createDemoProject(), audioName:audio.name});
+  const f = await persistenceFixture(raw, {audio});
+  f.sources.audioFile = null;
+  f.project().audioName = '';
+  f.persistence.persistMedia();
+  Object.defineProperty(f.native, 'raw', {configurable:true, get() { throw new DOMException('Denied','SecurityError'); }});
+  await f.persistence.pendingSave;
+  assert.deepEqual(f.storage.attempts, []);
+  assert.equal(f.storage.records.get('audio'), audio);
+  assert.equal(f.statuses.at(-1)[0].messageKey, 'errors.checkStorage');
+  assert.equal(f.dirty(), true);
+  Object.defineProperty(f.native, 'raw', {value:raw, writable:true});
+  await f.persistence.saveProject(true);
+  assert.equal(f.storage.records.has('audio'), false);
+  assert.equal(JSON.parse(f.native.raw).audioName, '');
+  assert.equal(f.dirty(), false);
+});
+
 test('a superseded media failure cannot cancel a save waiting for the latest replacement', async () => {
   const f = await persistenceFixture();
   f.storage.failures.push(new Error('Old write failed'));

@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAppFixture} from './fixtures/app.mjs';
@@ -96,7 +97,7 @@ test('localized results preserve query/caret and callbacks, and authored project
 test('disabled, hidden or missing controls use visible rail focus without clicking any fallback',()=>{
  for(const mode of ['disabled','hidden','missing']){
   const nodes=new Map(),events=[];
-  const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',focus(){events.push(['focus',id]);},click(){assert.fail('finder must not click');}});return nodes.get(id);};
+  const node=id=>{if(!nodes.has(id))nodes.set(id,new EventControl({value:'',focus(){events.push(['focus',id]);},click(){assert.fail('finder must not click');}}));return nodes.get(id);};
   const app={state:createDemoProject(),panel:'captions',selected:0,panelRevision:0,editorReady:true,sources:{},audioRecording:{},persistence:{restorePhase:'ready'},
    query:id=>id==='#templateSearch'&&mode==='missing'?null:node(id),toast(){},
    modal:{open:false,close(){this.open=false;this.onclose?.();}},
@@ -113,4 +114,24 @@ test('blocked startup leaves Guide intact and retained Guide handlers cannot reo
  f.evaluate('loadingMedia=true; true');old();assert.match(f.element('#modal').innerHTML,/guide-steps/);
  f.evaluate('loadingMedia=false; true');old();assert.match(f.element('#modal').innerHTML,/toolFinderQuery/);
  f.element('#cancelToolFinder').onclick();old();assert.equal(f.element('#modal').open,false);
+});
+
+test('intermediate input never replaces finder results before composition ends', async () => {
+ const f = await createAppFixture();
+ open(f);
+ const input = f.element('#toolFinderQuery'), results = f.element('#toolFinderResults');
+ const initial = results.innerHTML;
+ input.value = 'no-destination-xyz';
+ input.oninput({isComposing:true});
+ assert.equal(results.innerHTML, initial);
+ input.oninput({keyCode:229});
+ assert.equal(results.innerHTML, initial);
+ input.oninput();
+ assert.notEqual(results.innerHTML, initial);
+ input.oncompositionstart();
+ input.value = '';
+ input.oninput();
+ assert.notEqual(results.innerHTML, initial);
+ input.oncompositionend();
+ assert.equal(results.innerHTML, initial);
 });

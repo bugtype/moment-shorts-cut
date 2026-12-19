@@ -30,6 +30,18 @@ async function checkDrafts() {
     $(destination).click();
     if ($(destination).getAttribute('aria-selected') !== 'true') throw new Error('Tab stayed blocked after composition');
   };
+  $('#helpButton').click();
+  $('#findToolsButton').click();
+  const query = $('#toolFinderQuery'), first = $('#toolFinderResult0');
+  fire(query, 'compositionstart');
+  query.value = 'missing-tool-xyz';
+  query.dispatchEvent(new InputEvent('input', {bubbles:true, isComposing:true}));
+  $('#cancelToolFinder').click();
+  if (!$('#modal').open || !first.isConnected) throw new Error('Finder lost an active composition');
+  fire(query, 'compositionend');
+  if ($('#toolFinderResult0')) throw new Error('Finder did not render the committed query');
+  $('#cancelToolFinder').click();
+  if ($('#modal').open) throw new Error('Finder stayed blocked after composition');
   await conflicts('#projectName');
   $('[data-panel="text"]').click();
   await conflicts('#titleFirst');

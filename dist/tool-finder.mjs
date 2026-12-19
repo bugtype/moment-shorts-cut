@@ -1,3 +1,4 @@
+import { bindComposition } from './composition-events.mjs';
 import {text, message} from './i18n.mjs';
 import {findToolTargets} from './tool-finder-targets.mjs';
 
@@ -75,9 +76,10 @@ export function createToolFinder(app) {
                 };
             });
         }
-        input.oncompositionstart = () => { if (owns()) { composing = true; resultGeneration++; } };
-        input.oncompositionend = () => { if (owns()) { composing = false; render(); } };
-        input.oninput = () => { if (owns() && !composing) render(); };
+        bindComposition(input,
+            () => { if (owns()) { composing = true; resultGeneration++; } },
+            () => { if (owns()) { composing = false; render(); } });
+        input.oninput = event => { if (owns() && !isComposing(event)) render(); };
         render(); input.focus();
     }
     return {open};

@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import {text, message, setValidity} from './i18n.mjs';
 import {decimalTime} from './ui-format.mjs';
@@ -26,7 +27,7 @@ export function createPositionDialog(app) {
             if (generation === owner) generation++;
             project = null; layer = null; signature = null; media = null;
         };
-        let composing = null;
+        const isComposing = trackComposition(Object.values(inputs), owns);
         const close = () => {
             invalidate(); app.modal.close();
             if (!app.modal.open && app.panel === panel && app.textLayer === textLayer && app.selectedCard === selected && app.effectTab === tab)
@@ -36,7 +37,7 @@ export function createPositionDialog(app) {
         app.modal.onclose = () => { if (!app.modal.open) invalidate(); };
         $('#cancelPosition').onclick = () => { if (owns()) close(); };
         confirm.onclick = event => {
-            if (!owns() || blocked() || composing || event?.isComposing || event?.keyCode === 229) return;
+            if (!owns() || blocked() || isComposing(event)) return;
             if (app.state !== project || JSON.stringify(app.state) !== signature || app.panel !== panel || app.textLayer !== textLayer || app.selectedCard !== selected || app.effectTab !== tab ||
                 app.sources.videoFile !== media[0] || app.sources.audioFile !== media[1]) { app.toast(message('panels.positionStale')); return; }
             const patch = {};
@@ -55,11 +56,9 @@ export function createPositionDialog(app) {
         };
         for (const axis of ['x','y']) {
             const input = inputs[axis];input.value=decimalTime(displayed[axis]);
-            input.oncompositionstart=()=>{if(owns())composing=input;};
-            input.oncompositionend=()=>{if(owns()&&composing===input)composing=null;};
             input.oninput=()=>{if(owns())setValidity(input,'');};
             input.onkeydown=event=>{
-                if(!owns()||composing||dialogEnterBlocked(event))return;
+                if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
                 event.preventDefault();confirm.onclick(event);
             };
         }

@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import {text,message,setValidity} from './i18n.mjs';
 import {decimalTime} from './ui-format.mjs';
@@ -26,12 +27,12 @@ export function createFramingDialog(app) {
             invalidate();app.modal.close();
             if(!app.modal.open && app.panel===panel && app.selected===selected)$('#'+trigger)?.focus();
         };
-        let composing=null;
+        const isComposing = trackComposition(Object.values(inputs), owns);
         app.modal.onreplace=invalidate;
         app.modal.onclose=()=>{if(!app.modal.open)invalidate();};
         $('#cancelFraming').onclick=()=>{if(owns())close();};
         confirm.onclick=event=>{
-            if(!owns() || blocked() || composing || event?.isComposing || event?.keyCode===229)return;
+            if(!owns() || blocked() || isComposing(event))return;
             if(app.state!==project || JSON.stringify(app.state)!==signature || app.panel!==panel || app.selected!==selected ||
                 app.sources.videoFile!==media[0] || app.sources.audioFile!==media[1]){
                 app.toast(message('panels.framingStale'));return;
@@ -50,11 +51,9 @@ export function createFramingDialog(app) {
         };
         for(const [key] of fields){
             const input=inputs[key];input.value=decimalTime(displayed[key]);
-            input.oncompositionstart=()=>{if(owns())composing=input;};
-            input.oncompositionend=()=>{if(owns()&&composing===input)composing=null;};
             input.oninput=()=>{if(owns())setValidity(input,'');};
             input.onkeydown=event=>{
-                if(!owns()||composing||dialogEnterBlocked(event))return;
+                if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
                 event.preventDefault();confirm.onclick(event);
             };
         }

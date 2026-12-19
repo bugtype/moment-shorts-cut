@@ -18,6 +18,16 @@ async function checkDrafts() {
     fire(target, 'compositionend');
     await edit(command, args);
   };
+  const guardDialog = (opener, control, confirm, cancel) => {
+    $('#' + opener).click();
+    const field = $('#' + control);
+    fire(field, 'compositionstart');
+    $('#' + confirm).click();
+    if (!$('#modal').open || !field.isConnected) throw new Error('Dialog submitted during composition in ' + control);
+    fire(field, 'compositionend');
+    $('#' + cancel).click();
+    if ($('#modal').open) throw new Error('Dialog stayed blocked after composition in ' + control);
+  };
   const checkTab = (selector, destination) => {
     const field = $(selector);
     field.focus();
@@ -44,12 +54,14 @@ async function checkDrafts() {
   if ($('#modal').open) throw new Error('Finder stayed blocked after composition');
   await conflicts('#projectName');
   $('[data-panel="text"]').click();
+  guardDialog('openPosition', 'position-x', 'applyPosition', 'cancelPosition');
   await conflicts('#titleFirst');
   await conflicts('[data-design="design.title.start"]');
   checkTab('#titleFirst', '[data-text-layer="credit"]');
   $('[data-panel="effects"]').click();
   $('[data-effect-tab="cards"]').click();
   if (!$('#sceneText')) $('#addSceneCard').click();
+  guardDialog('moveSceneTime', 'cardMoveStart', 'confirmCardMove', 'cancelCardMove');
   await conflicts('#sceneText');
   await conflicts('[data-card="end"]');
   checkTab('#sceneText', '[data-effect-tab="motion"]');
@@ -59,17 +71,9 @@ async function checkDrafts() {
     ['duplicateClipRangeButton', 'duplicateRangeFirst', 'DuplicateRange'],
     ['removeClipRangeButton', 'clipRangeLast', 'ClipRange'],
     ['keepGapsButton', 'confirmKeepGaps', 'KeepGaps']
-  ]) {
-    $('#' + opener).click();
-    const field = $('#' + control);
-    fire(field, 'compositionstart');
-    $('#confirm' + action).click();
-    if (!$('#modal').open || !field.isConnected) throw new Error('Clip action during composition in ' + control);
-    fire(field, 'compositionend');
-    $('#cancel' + action).click();
-    if ($('#modal').open) throw new Error('Clip dialog stayed blocked after composition');
-  }
+  ]) guardDialog(opener, control, 'confirm' + action, 'cancel' + action);
   $('[data-panel="settings"]').click();
+  guardDialog('openPanelFraming', 'framing-panX', 'applyFraming', 'cancelFraming');
   await conflicts('#panelTrimStart');
   const read = async () => (await edit('project.get')).project.clips[1];
   const old = $('#panelTrimApply');

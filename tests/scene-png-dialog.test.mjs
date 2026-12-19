@@ -207,3 +207,23 @@ test('explicit PNG pause cancels pending Play ownership before delayed audio pre
     assert.equal(f.downloads.length, 1);
     assert.equal(f.evaluate('frameHandle'), 0);
 });
+
+test('the PNG selector cannot start an export while a native composition is active', async () => {
+    const f = await fixture();
+    f.open();
+    const events = f.elementEvents.get('#scenePngQuality');
+    const dispatch = type => {
+        const listeners = events.get(type);
+        assert.equal(listeners?.size, 1);
+        for (const handler of listeners) handler(new Event(type));
+    };
+    dispatch('compositionstart');
+    f.save();
+    assert.equal(f.surfaces.length, 0);
+    assert.equal(f.element('#modal').open, true);
+    dispatch('compositionend');
+    f.save();
+    assert.equal(f.surfaces.length, 1);
+    f.surfaces[0].callback(png());
+    assert.equal(f.downloads.length, 1);
+});

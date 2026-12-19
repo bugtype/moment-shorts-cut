@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { dialogEnterBlocked } from './dialog-enter.mjs';
 import {text, message, setText, setValidity} from './i18n.mjs';
 import {decimalTime} from './ui-format.mjs';
@@ -28,12 +29,12 @@ export function createCardTimingDialog(app) {
         };
         app.modalOpen(message('panels.moveCardTime'), `<label class="panel-label" for="cardMoveStart">${text('panels.cardOutputStart')}</label><input class="panel-input" id="cardMoveStart" type="number" min="0" step="any" required><button class="button" id="cardMovePlayhead">${text('panels.trimStartPlayhead')}</button><dl class="modal-copy"><dt>${text('panels.cardDuration')}</dt><dd>${decimalTime(length)}</dd><dt>${text('panels.cardNewEnd')}</dt><dd id="cardMoveEnd" aria-live="polite"></dd></dl>${fits ? '' : `<p role="status">${text('panels.cardCannotFit')}</p>`}`, `<div class="modal-foot"><button class="button" id="cancelCardMove">${text('shell.cancel')}</button><button class="button primary" id="confirmCardMove">${text('panels.move')}</button></div>`);
         const input = $('#cardMoveStart'), confirm = $('#confirmCardMove');
-        let composing = false;
         const owns = () => owner === generation && app.modal.open && $('#confirmCardMove') === confirm;
+        const isComposing = trackComposition(input, owns);
         const contextCurrent = () => app.state === project && JSON.stringify(app.state) === contents && app.selectedCard === selected && app.panel === panel && app.effectTab === tab &&
             app.sources.videoFile === media[0] && app.sources.audioFile === media[1];
         const canAct = event => {
-            if (!owns() || composing || event?.isComposing || event?.keyCode === 229 || blocked()) return false;
+            if (!owns() || isComposing(event) || blocked()) return false;
             if (!contextCurrent()) { app.toast(message('panels.cardMoveStale')); return false; }
             return true;
         };
@@ -56,8 +57,6 @@ export function createCardTimingDialog(app) {
         };
         preview();
         input.oninput = () => { if (owns()) { setValidity(input, ''); preview(); } };
-        input.oncompositionstart = () => { composing = true; };
-        input.oncompositionend = () => { composing = false; };
         $('#cancelCardMove').onclick = () => { if (owns()) close(); };
         $('#cardMovePlayhead').onclick = event => {
             if (!canAct(event)) return;
@@ -82,7 +81,7 @@ export function createCardTimingDialog(app) {
             if (app.runEditorCommand('overlays.update', {id, patch:{start, end}}) && owns()) close();
         };
         input.onkeydown = event => {
-            if (!owns() || composing || dialogEnterBlocked(event)) return;
+            if (!owns() || isComposing() || dialogEnterBlocked(event)) return;
             event.preventDefault(); confirm.onclick(event);
         };
         input.focus();

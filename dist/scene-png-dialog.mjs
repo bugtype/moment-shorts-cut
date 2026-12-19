@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { message, text } from './i18n.mjs';
 import { outputDimensions } from './core/aspect-ratio.mjs';
 
@@ -23,6 +24,7 @@ export function createScenePngDialog(app, exporter) {
         const save = $('#saveScenePng'), quality = $('#scenePngQuality');
         quality.value = '1080';
         const owns = () => owner === generation && app.modal.open && $('#saveScenePng') === save;
+        const isComposing = trackComposition(quality, owns);
         const valid = () => app.panel === 'settings' && app.state === project && JSON.stringify(app.state) === signature &&
             app.sources.videoFile === media[0] && app.sources.audioFile === media[1];
         const invalidate = () => { if (owner === generation) generation++; };
@@ -33,14 +35,11 @@ export function createScenePngDialog(app, exporter) {
         };
         app.modal.onreplace = invalidate;
         app.modal.onclose = () => { if (!app.modal.open) invalidate(); };
-        let composing = false;
-        quality.oncompositionstart = () => { if (owns()) composing = true; };
-        quality.oncompositionend = () => { if (owns()) composing = false; };
         $('#cancelScenePng').onclick = event => {
             if (owns() && !event?.isComposing && event?.keyCode !== 229) close();
         };
         save.onclick = event => {
-            if (!owns() || composing || event?.isComposing || event?.keyCode === 229) return;
+            if (!owns() || isComposing(event)) return;
             if (!valid()) { app.toast(message('scenePng.stale')); return; }
             if (blocked()) { app.toast(message('shell.scenePngUnavailable')); return; }
             if (exporter.save(Number(quality.value)) && owns()) close();

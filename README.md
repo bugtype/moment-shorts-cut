@@ -223,7 +223,7 @@ CLI/MCP can also [export the current composition as a portable template](docs/MC
 
 ### Navigate the preview
 
-The playback slider describes the current **output time** and duration in the interface language, including playback speed. The readout uses whole seconds. Browser and screen-reader combinations still need separate verification.
+The playback slider describes the current **output time** and duration in the interface language, including playback speed. For outputs under one second, the clock and accessible description show three to six decimal places. Longer outputs use whole seconds. Browser and screen-reader combinations still need separate verification.
 
 The slider follows the edited timeline before speed changes. Use `Home` and `End` to reach either endpoint, including fractional cuts. With the slider focused, arrow keys move 0.01 seconds on timelines of at least one second. Shorter timelines use the browser’s finer range controls.
 

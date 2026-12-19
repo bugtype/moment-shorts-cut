@@ -21,6 +21,12 @@ export function adjacentCut(clips, current, direction) {
   }) ?? null;
 }
 
+function clockLabel(seconds, decimals) {
+    if (!decimals) return fmt(seconds);
+    const [whole, fraction] = Math.max(0, seconds).toFixed(decimals).split('.');
+    return fmt(Number(whole)) + '.' + fraction;
+}
+
 const markup = new WeakMap();
 const thumbnails = new WeakMap();
 export function updateTimelineMarkup(track, html) {
@@ -375,12 +381,17 @@ export function createTimelineView($, clock = () => performance.now()) {
         if (!force && now - lastUiTime < 100)
             return;
         lastUiTime = now;
-        const len = duration(), label = `${fmt(current / state.speed)} <span>/ ${fmt(len / state.speed)}</span>`;
+        const len = duration(), total = len / state.speed;
+        // Use a stable precision throughout short edits, including the shortest
+        // valid cut (1 ms) at 4x. Keep whole-second feedback for longer output.
+        const decimals = total > 0 && total < 1 ? clamp(2 - Math.floor(Math.log10(total)), 3, 6) : 0;
+        const time = clockLabel(current / state.speed, decimals), end = clockLabel(total, decimals);
+        const label = `${time} <span>/ ${end}</span>`;
         if (label !== lastTimeLabel) {
             $('#timeDisplay').innerHTML = label;
-            setAttr($('#timeDisplay'), 'aria-label', 'shell.seekA11y', {current: fmt(current / state.speed), total: fmt(len / state.speed)});
+            setAttr($('#timeDisplay'), 'aria-label', 'shell.seekA11y', {current:time, total:end});
             // Keep the native range in timeline seconds, but describe the visible output clock.
-            setAttr($('#seek'), 'aria-valuetext', 'shell.playheadValue', {current: fmt(current / state.speed), total: fmt(len / state.speed)});
+            setAttr($('#seek'), 'aria-valuetext', 'shell.playheadValue', {current:time, total:end});
             lastTimeLabel = label;
         }
         $('#seek').value = current;

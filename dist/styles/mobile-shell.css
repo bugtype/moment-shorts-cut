@@ -393,7 +393,9 @@
     flex:1
   }
   .editor-area:has(.timeline:not(.collapsed)) #timeDisplay {
-    flex:0 0 auto
+    flex:0 0 auto;
+    /* Wrap a fractional output clock before it squeezes the scrubber. */
+    max-width:96px
   }
 }
 

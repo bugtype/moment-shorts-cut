@@ -80,9 +80,12 @@ async function checkShortCues(page) {
     await edit('credit.update', {patch:{enabled:true, start:11.92, end:12}});
     await edit('captions.replace', {captions:[{start:11.92, end:12, text:'끝'}]});
   });
-  for (const [width, height] of [[390,814], [1280,850]]) {
+  for (const [width, height] of [[390,814], [480,270], [1280,850]]) {
     await page.setViewportSize({width, height});
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (document.querySelector('#timeline').classList.contains('collapsed'))
+        document.querySelector('#timelineToggle').click();
       for (const selector of ['.title-track-block.title', '.title-track-block.credit', '.caption-block']) {
         const button = document.querySelector(selector);
         const track = button.parentElement.getBoundingClientRect(), rect = button.getBoundingClientRect();
@@ -115,6 +118,14 @@ async function checkShortCues(page) {
         throw new Error('Unusable slider increment at ' + end);
       await seek.press('End');
       if (Number(await seek.inputValue()) !== end) throw new Error('Slider missed the end at ' + end);
+      if (end === 0.001) {
+        const clock = page.locator('#timeDisplay');
+        const label = '00:00.00100';
+        if (!(await clock.textContent()).includes(label) || !(await seek.getAttribute('aria-valuetext')).includes(label))
+          throw new Error('Missing fractional output time');
+        if ((await seek.boundingBox()).width < 32 || await clock.evaluate(t => t.scrollWidth > t.clientWidth + 1))
+          throw new Error('Clock or slider clipped at width ' + width);
+      }
     }
   }
 }

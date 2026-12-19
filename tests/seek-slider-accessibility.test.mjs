@@ -68,6 +68,32 @@ test('native range input remains in the pre-speed clock and preserves its node a
   } finally { resetLocale(); }
 });
 
+test('sub-second projects expose the same fractional output clock on the button and range in every locale', async () => {
+  const f = await createAppFixture();
+  try {
+    initLocale({languages:['ko'], document:f.doc, storage:null});
+    const seek = f.element('#seek'), display = f.element('#timeDisplay');
+    for (const [len, speed, current, total] of [
+      [.001, 4, '00:00.000125', '00:00.000250'],
+      [.08, 1, '00:00.0400', '00:00.0800'],
+      [1, 4, '00:00.125', '00:00.250'],
+      [.25, .25, '00:00', '00:01'],
+    ]) {
+      f.evaluate(`state.clips=[{start:0,end:${len}}];state.speed=${speed};timelineCache=null;renderTimeline();seekTo(${len / 2});true`);
+      seek.focus();
+      for (const locale of ['en', 'zh-CN', 'ko']) {
+        setLocale(locale);
+        assert.equal(display.innerHTML, current + ' <span>/ ' + total + '</span>');
+        assert.equal(display.getAttribute('aria-label'), t('shell.seekA11y', {current,total}));
+        assert.equal(seek.getAttribute('aria-valuetext'), t('shell.playheadValue', {current,total}));
+        assert.equal(f.evaluate('current'), len / 2);
+        assert.equal(f.doc.activeElement, seek);
+      }
+    }
+    assert.equal(f.evaluate('history.length'), 0);
+  } finally { resetLocale(); }
+});
+
 test('short and fractional ranges can reach the endpoint without accelerating arrow keys on long edits', async () => {
   const f = await createAppFixture(), seek = f.element('#seek');
   const edit = end => f.evaluate(`state.clips=[{start:0,end:${end}}];timelineCache=null;renderTimeline();seekTo(0);true`);

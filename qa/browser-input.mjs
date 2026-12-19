@@ -82,6 +82,34 @@ async function checkDrafts() {
   }
 }
 
+function checkTemplateNames() {
+  const $ = selector => document.querySelector(selector);
+  const stored = () => localStorage.getItem('moment-templates-v1');
+  $('[data-panel="templates"]').click();
+  let id;
+  for (const [action, selector, confirm, name] of [
+    ['save', '#customTemplateName', '#saveCustomTemplate', '저장'],
+    ['rename', '#renameTemplateName', '#confirmRenameTemplate', '변경'],
+    ['duplicate', '#duplicateTemplateName', '#confirmDuplicateTemplate', '복제']
+  ]) {
+    const initial = stored();
+    const open = action === 'save' ? '#saveMyTemplate' : '[data-' + action + '-template="' + id + '"]';
+    $(open).click();
+    const input = $(selector);
+    input.focus();
+    input.dispatchEvent(new CompositionEvent('compositionstart', {bubbles:true}));
+    input.value = 'ㅎ';
+    $(confirm).click();
+    if (!$('#modal').open || stored() !== initial) throw new Error('Premature template ' + action);
+    input.value = name;
+    input.dispatchEvent(new CompositionEvent('compositionend', {bubbles:true, data:name}));
+    $(confirm).click();
+    const saved = JSON.parse(stored()).at(-1);
+    if ($('#modal').open || saved.name !== name) throw new Error('Failed template ' + action);
+    id = saved.id;
+  }
+}
+
 export async function checkInput(context, origin) {
   for (const [width, height] of [[1280,850], [390,844]]) {
     const page = await context.newPage();
@@ -89,6 +117,7 @@ export async function checkInput(context, origin) {
     await page.goto(origin);
     await page.evaluate(() => window.moment.ready);
     await page.evaluate(checkDrafts);
+    await page.evaluate(checkTemplateNames);
     await page.close();
   }
   return 'Input checks passed for composition events, stale trim controls and undo.';

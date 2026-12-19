@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTemplateWorkspace } from '../dist/template-workspace.mjs';
@@ -14,7 +15,7 @@ function fixture(onWrite = () => {}, onToast = () => {}) {
   ]);
   const controls = new Map(), trace = [], f = {project, stored, trace, writes:0};
   const query = key => {
-    if (!controls.has(key)) controls.set(key, {value:'',focus() { trace.push('focus-input'); }});
+    if (!controls.has(key)) controls.set(key, new EventControl({value:'',focus() { trace.push('focus-input'); }}));
     return controls.get(key);
   };
   const modal = {open:false,close() { this.open = false; trace.push('close'); }};

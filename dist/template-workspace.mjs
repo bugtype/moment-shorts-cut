@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { LocalizedError } from './core/validation.mjs';
 import { t, text, formatError, message } from './i18n.mjs';
 import { readTemplateLibrary, validateTemplateLibrary, createTemplateDocument, readTemplateDocument, MAX_TEMPLATE_FILE_BYTES } from './template-library.mjs';
@@ -213,13 +214,12 @@ export function createTemplateWorkspace({
         const base = namePrefix(source.name, 40 - suffix.length);
         modalOpen(message('templates.duplicateTitle'), `<label class="panel-label" for="duplicateTemplateName">${text('templates.name')}</label><input class="panel-input" id="duplicateTemplateName" maxlength="40" value="${esc(base + suffix)}">`, `<div class="modal-foot"><button class="button" id="cancelDuplicateTemplate">${text('templates.cancel')}</button><button class="button primary" id="confirmDuplicateTemplate">${text('templates.duplicate')}</button></div>`);
         const input = $('#duplicateTemplateName'), confirm = $('#confirmDuplicateTemplate'), generation = dialogGeneration;
-        let active = true, composing = false;
-        input.oncompositionstart = () => { composing = true; };
-        input.oncompositionend = () => { composing = false; };
+        let active = true;
+        const isComposing = trackComposition(input);
         const owns = () => active && generation === dialogGeneration && modal.open !== false && $('#confirmDuplicateTemplate') === confirm;
         $('#cancelDuplicateTemplate').onclick = () => { if (owns()) { active = false; modal.close(); } };
         confirm.onclick = event => {
-            if (!owns() || composing || event?.isComposing || event?.keyCode === 229 || templateLibraryBlocked()) return;
+            if (!owns() || isComposing(event) || templateLibraryBlocked()) return;
             const current = savedTemplates.find(item => item.id === id);
             if (current !== source || JSON.stringify(current) !== signature) { toast(message('templates.duplicateStale')); return; }
             if (savedTemplates.length >= 20) { toast(message('templates.capacity')); return; }
@@ -249,17 +249,18 @@ export function createTemplateWorkspace({
         }
         modalOpen(message('templates.renameTitle'), `<label class="panel-label" for="renameTemplateName">${text('templates.name')}</label><input class="panel-input" id="renameTemplateName" maxlength="40" value="${esc(item.name)}">`, `<div class="modal-foot"><button class="button" id="cancelRenameTemplate">${text('templates.cancel')}</button><button class="button primary" id="confirmRenameTemplate">${text('templates.rename')}</button></div>`);
         $('#cancelRenameTemplate').onclick = () => modal.close();
-        $('#confirmRenameTemplate').onclick = () => {
-            if (templateLibraryBlocked()) return;
+        const input = $('#renameTemplateName'), isComposing = trackComposition(input);
+        $('#confirmRenameTemplate').onclick = event => {
+            if (isComposing(event) || templateLibraryBlocked()) return;
             const current = savedTemplates.find(template => template.id === id);
             if (!current) {
                 toast(message('templates.renameMissing'));
                 return;
             }
-            const name = $('#renameTemplateName').value.trim();
+            const name = input.value.trim();
             if (!name || name.length > 40) {
                 toast(message('templates.nameLength'));
-                $('#renameTemplateName').focus();
+                input.focus();
                 return;
             }
             if (name === current.name) {
@@ -329,15 +330,17 @@ export function createTemplateWorkspace({
         }
         const suggestedName = namePrefix(t('templates.suggestName', {name:getProject().name}), 40);
         modalOpen(message('templates.saveTitle'), `<p class="modal-copy">${text('templates.saveWarning')}</p><label class="panel-label" for="customTemplateName">${text('templates.name')}</label><input class="panel-input" id="customTemplateName" maxlength="40" value="${esc(suggestedName)}">`, `<div class="modal-foot"><button class="button primary" id="saveCustomTemplate">${text('templates.saveLocal')}</button></div>`);
-        $('#saveCustomTemplate').onclick = () => {
-            const name = $('#customTemplateName').value.trim();
+        const input = $('#customTemplateName'), isComposing = trackComposition(input);
+        $('#saveCustomTemplate').onclick = event => {
+            if (isComposing(event)) return;
+            const name = input.value.trim();
             if (!name) {
-                $('#customTemplateName').focus();
+                input.focus();
                 return;
             }
             if (name.length > 40) {
                 toast(message('templates.nameLength'));
-                $('#customTemplateName').focus();
+                input.focus();
                 return;
             }
             const item = saveCustomTemplate(name, getProject());

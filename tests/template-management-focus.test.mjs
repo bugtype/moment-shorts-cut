@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTemplateWorkspace} from '../dist/template-workspace.mjs';
@@ -21,7 +22,7 @@ function fixture({id = 'custom-source', name = 'Saved source'} = {}) {
         }
     }
     function node(attributes) {
-        return {
+        return new EventControl({
             attributes, isConnected:true, value:attributes.value || '', textContent:'',
             dataset:Object.fromEntries(Object.entries(attributes).filter(([key]) => key.startsWith('data-'))
                 .map(([key,value]) => [key.slice(5).replace(/-([a-z])/g, (_,letter) => letter.toUpperCase()),value])),
@@ -36,7 +37,7 @@ function fixture({id = 'custom-source', name = 'Saved source'} = {}) {
                 active = this; focusCalls.push({node:this,options});
             },
             querySelector() { return null; },
-        };
+        });
     }
     function parse(markup) {
         return [...markup.matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/g)].flatMap(([,tag,raw]) => {

@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import {formatError, setLocale, initLocale} from '../dist/i18n.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ function workspace(templates = [], options = {}) {
   const stored = new Map([['moment-templates-v1', options.raw ?? JSON.stringify(templates)]]);
   const controls = new Map();
   const query = selector => {
-    if (!controls.has(selector)) controls.set(selector, { value: '', focus() { this.focused = true; } });
+    if (!controls.has(selector)) controls.set(selector, new EventControl({ value: '', focus() { this.focused = true; } }));
     return controls.get(selector);
   };
   const result = { project: createDemoProject(), events: [], writes: [], failKey: '', downloads: [], query, stored };
@@ -410,4 +411,27 @@ test('duplicate dialogs use three locales and retain authored names',()=>{
     a.query('#duplicateTemplateName').value=source.name+suffix;a.query('#confirmDuplicateTemplate').onclick();
     assert.equal(a.api.custom[0].name,source.name);assert.equal(a.api.custom[1].name,source.name+suffix);
   }}finally{initLocale();}
+});
+
+for (const [action, name, button] of [
+  ['save', '#customTemplateName', '#saveCustomTemplate'],
+  ['rename', '#renameTemplateName', '#confirmRenameTemplate'],
+  ['duplicate', '#duplicateTemplateName', '#confirmDuplicateTemplate'],
+]) test(`template ${action} uses only the committed name`, () => {
+  const source = saveCustomTemplate('기존', createDemoProject());
+  const f = workspace([source]);
+  f.api[action](source.id);
+  const input = f.query(name), confirm = f.query(button).onclick;
+  input.dispatchEvent(new Event('compositionstart'));
+  input.value = 'ㅎ';
+  confirm();
+  assert.deepEqual(f.writes, []);
+  input.value = '한글';
+  input.dispatchEvent(new Event('compositionend'));
+  confirm({isComposing:true});
+  confirm({keyCode:229});
+  assert.deepEqual(f.writes, []);
+  confirm();
+  assert.deepEqual(f.writes, ['moment-templates-v1']);
+  assert.equal(f.api.custom.at(-1).name, '한글');
 });

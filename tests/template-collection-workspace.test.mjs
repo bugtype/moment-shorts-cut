@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { createAppFixture } from './fixtures/app.mjs';
@@ -19,7 +20,7 @@ function workspace(templates = [], makeId) {
     const nodes = new Map(), project = createDemoProject();
     const result = { writes: [], downloads: [], events: [], fail: false, refreshes: 0, project };
     const query = id => {
-        if (!nodes.has(id)) nodes.set(id, { value: '', focus() {} });
+        if (!nodes.has(id)) nodes.set(id, new EventControl({ value: '', focus() {} }));
         return nodes.get(id);
     };
     const controller = createTemplateWorkspace({

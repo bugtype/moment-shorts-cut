@@ -103,11 +103,23 @@ function checkTemplateNames() {
     if (!$('#modal').open || stored() !== initial) throw new Error('Premature template ' + action);
     input.value = name;
     input.dispatchEvent(new CompositionEvent('compositionend', {bubbles:true, data:name}));
-    $(confirm).click();
-    const saved = JSON.parse(stored()).at(-1);
+    const button = $(confirm);
+    button.click();
+    const after = stored();
+    button.click();
+    if (stored() !== after) throw new Error('Replayed template ' + action);
+    const saved = JSON.parse(after).at(-1);
     if ($('#modal').open || saved.name !== name) throw new Error('Failed template ' + action);
     id = saved.id;
   }
+  const initial = stored();
+  $('[data-remove-template="' + id + '"]').click();
+  const remove = $('#confirmRemoveTemplate');
+  $('#cancelRemoveTemplate').click();
+  $('[data-rename-template="' + id + '"]').click();
+  remove.click();
+  if (!$('#modal').open || stored() !== initial) throw new Error('Canceled deletion affected a later rename');
+  $('#cancelRenameTemplate').click();
 }
 
 export async function checkInput(context, origin) {

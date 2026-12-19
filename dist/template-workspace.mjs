@@ -32,6 +32,28 @@ export function createTemplateWorkspace({
 } = {}) {
     let importRequest = 0, dialogGeneration = 0, galleryGeneration = 0, galleryView;
     function modalOpen(...args) { dialogGeneration++; openModal(...args); }
+    // The shared modal keeps its old controls mounted after close. Only its
+    // current owner may commit, cancel or restore focus. A failed write can retry.
+    function bindDialog(confirmSelector, cancelSelector, inputSelector) {
+        const generation = dialogGeneration, confirm = $(confirmSelector);
+        const input = inputSelector && $(inputSelector);
+        const isComposing = input ? trackComposition(input) : event => event?.isComposing || event?.keyCode === 229;
+        let active = true;
+        const owns = () => active && generation === dialogGeneration && modal.open !== false &&
+            $(confirmSelector) === confirm && (!input || $(inputSelector) === input);
+        const retire = () => { active = false; };
+        const close = () => {
+            if (!owns()) return false;
+            retire();
+            modal.close();
+            return true;
+        };
+        modal.onreplace = retire;
+        modal.onclose = () => { if (!modal.open) retire(); };
+        const allowed = event => owns() && !isComposing(event);
+        if (cancelSelector) $(cancelSelector).onclick = event => { if (allowed(event)) close(); };
+        return {confirm, input, allowed, close};
+    }
     const galleryUI = { query: '', category: '전체' };
     let savedTemplates = [], favoriteTemplates = [], templateLibraryError = '';
     function renderAndFocusTemplate(id, render = refresh) {
@@ -174,11 +196,9 @@ export function createTemplateWorkspace({
             return;
         }
         modalOpen(message('templates.updateTitle'), `<p class="modal-copy">${text('templates.updateWarning',{name:item.name})}</p>`, `<div class="modal-foot"><button class="button" id="cancelUpdateTemplate">${text('templates.cancel')}</button><button class="button primary" id="confirmUpdateTemplate">${text('templates.confirmUpdate')}</button></div>`);
-        const confirm = $('#confirmUpdateTemplate'), generation = dialogGeneration;
-        let active = true;
-        $('#cancelUpdateTemplate').onclick = () => { active = false; modal.close(); };
-        confirm.onclick = () => {
-            if (!active || generation !== dialogGeneration || modal.open === false || $('#confirmUpdateTemplate') !== confirm || templateLibraryBlocked()) return;
+        const {confirm, allowed, close} = bindDialog('#confirmUpdateTemplate', '#cancelUpdateTemplate');
+        confirm.onclick = event => {
+            if (!allowed(event) || templateLibraryBlocked()) return;
             const current = savedTemplates.find(template => template.id === id);
             if (!current) {
                 toast(message('templates.updateMissing'));
@@ -195,8 +215,7 @@ export function createTemplateWorkspace({
                     savedTemplates,
                     savedTemplates.map(template => template.id === id ? replacement : template)
                 )) return;
-                active = false;
-                modal.close();
+                if (!close()) return;
                 renderAndFocusTemplate(id);
                 toast(message('templates.updated'));
             }
@@ -213,13 +232,11 @@ export function createTemplateWorkspace({
         const signature = JSON.stringify(source), suffix = t('templates.copySuffix');
         const base = namePrefix(source.name, 40 - suffix.length);
         modalOpen(message('templates.duplicateTitle'), `<label class="panel-label" for="duplicateTemplateName">${text('templates.name')}</label><input class="panel-input" id="duplicateTemplateName" maxlength="40" value="${esc(base + suffix)}">`, `<div class="modal-foot"><button class="button" id="cancelDuplicateTemplate">${text('templates.cancel')}</button><button class="button primary" id="confirmDuplicateTemplate">${text('templates.duplicate')}</button></div>`);
-        const input = $('#duplicateTemplateName'), confirm = $('#confirmDuplicateTemplate'), generation = dialogGeneration;
-        let active = true;
-        const isComposing = trackComposition(input);
-        const owns = () => active && generation === dialogGeneration && modal.open !== false && $('#confirmDuplicateTemplate') === confirm;
-        $('#cancelDuplicateTemplate').onclick = () => { if (owns()) { active = false; modal.close(); } };
+        const {confirm, input, allowed, close} = bindDialog(
+            '#confirmDuplicateTemplate', '#cancelDuplicateTemplate', '#duplicateTemplateName'
+        );
         confirm.onclick = event => {
-            if (!owns() || isComposing(event) || templateLibraryBlocked()) return;
+            if (!allowed(event) || templateLibraryBlocked()) return;
             const current = savedTemplates.find(item => item.id === id);
             if (current !== source || JSON.stringify(current) !== signature) { toast(message('templates.duplicateStale')); return; }
             if (savedTemplates.length >= 20) { toast(message('templates.capacity')); return; }
@@ -230,8 +247,7 @@ export function createTemplateWorkspace({
                 const next = [...savedTemplates, copy];
                 validateTemplateLibrary(next, favoriteTemplates);
                 if (!replaceSavedTemplates(savedTemplates, next)) return;
-                active = false;
-                modal.close();
+                if (!close()) return;
                 galleryUI.category = '전체';
                 galleryUI.query = '';
                 renderAndFocusTemplate(copy.id);
@@ -248,10 +264,11 @@ export function createTemplateWorkspace({
             return;
         }
         modalOpen(message('templates.renameTitle'), `<label class="panel-label" for="renameTemplateName">${text('templates.name')}</label><input class="panel-input" id="renameTemplateName" maxlength="40" value="${esc(item.name)}">`, `<div class="modal-foot"><button class="button" id="cancelRenameTemplate">${text('templates.cancel')}</button><button class="button primary" id="confirmRenameTemplate">${text('templates.rename')}</button></div>`);
-        $('#cancelRenameTemplate').onclick = () => modal.close();
-        const input = $('#renameTemplateName'), isComposing = trackComposition(input);
-        $('#confirmRenameTemplate').onclick = event => {
-            if (isComposing(event) || templateLibraryBlocked()) return;
+        const {confirm, input, allowed, close} = bindDialog(
+            '#confirmRenameTemplate', '#cancelRenameTemplate', '#renameTemplateName'
+        );
+        confirm.onclick = event => {
+            if (!allowed(event) || templateLibraryBlocked()) return;
             const current = savedTemplates.find(template => template.id === id);
             if (!current) {
                 toast(message('templates.renameMissing'));
@@ -264,14 +281,14 @@ export function createTemplateWorkspace({
                 return;
             }
             if (name === current.name) {
-                modal.close();
+                close();
                 return;
             }
             if (!replaceSavedTemplates(
                 savedTemplates,
                 savedTemplates.map(template => template.id === id ? { ...template, name } : template)
             )) return;
-            modal.close();
+            if (!close()) return;
             renderAndFocusTemplate(id);
             toast(message('templates.renamed'));
         };
@@ -308,13 +325,14 @@ export function createTemplateWorkspace({
                 if (templateLibraryBlocked())
                     return;
                 modalOpen(message('templates.removeTitle'), `<p class="modal-copy">${text('templates.removeWarning')}</p>`, `<div class="modal-foot"><button class="button" id="cancelRemoveTemplate">${text('templates.cancel')}</button><button class="button primary" id="confirmRemoveTemplate">${text('templates.removeConfirm')}</button></div>`);
-                $('#cancelRemoveTemplate').onclick = () => modal.close();
-                $('#confirmRemoveTemplate').onclick = () => {
+                const {confirm, allowed, close} = bindDialog('#confirmRemoveTemplate', '#cancelRemoveTemplate');
+                confirm.onclick = event => {
+                    if (!allowed(event) || !savedTemplates.some(item => item.id === id)) return;
                     if (!replaceSavedTemplates(
                         savedTemplates,
                         savedTemplates.filter(t => t.id !== id)
                     )) return;
-                    modal.close();
+                    if (!close()) return;
                     renderAndFocusTemplate(id);
                 };
             }
@@ -330,9 +348,10 @@ export function createTemplateWorkspace({
         }
         const suggestedName = namePrefix(t('templates.suggestName', {name:getProject().name}), 40);
         modalOpen(message('templates.saveTitle'), `<p class="modal-copy">${text('templates.saveWarning')}</p><label class="panel-label" for="customTemplateName">${text('templates.name')}</label><input class="panel-input" id="customTemplateName" maxlength="40" value="${esc(suggestedName)}">`, `<div class="modal-foot"><button class="button primary" id="saveCustomTemplate">${text('templates.saveLocal')}</button></div>`);
-        const input = $('#customTemplateName'), isComposing = trackComposition(input);
-        $('#saveCustomTemplate').onclick = event => {
-            if (isComposing(event)) return;
+        const {confirm, input, allowed, close} = bindDialog('#saveCustomTemplate', null, '#customTemplateName');
+        confirm.onclick = event => {
+            if (!allowed(event) || templateLibraryBlocked()) return;
+            if (savedTemplates.length >= 20) { toast(message('templates.capacity')); return; }
             const name = input.value.trim();
             if (!name) {
                 input.focus();
@@ -349,7 +368,7 @@ export function createTemplateWorkspace({
                 savedTemplates.pop();
                 return;
             }
-            modal.close();
+            if (!close()) return;
             galleryUI.category = '내 템플릿';
             renderAndFocusTemplate(item.id, () => navigate('templates'));
             toast(message('templates.saved'));

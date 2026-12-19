@@ -240,8 +240,15 @@ test('rename resolves current library on confirmation and never resurrects a del
   const item=saveCustomTemplate('기존',createDemoProject()),a=workspace([item]);
   a.api.rename(item.id); const confirm=a.query('#confirmRenameTemplate').onclick;
   a.api.remove(item.id);a.query('#confirmRemoveTemplate').onclick();
+  const afterRemove = [...a.events];
   a.query('#renameTemplateName').value='복원 안됨';confirm();assert.deepEqual(a.api.custom,[]);assert.equal(a.writes.length,1);
-  assert.match(a.events.at(-1),/찾을 수 없습니다/);
+  assert.deepEqual(a.events, afterRemove, 'a superseded dialog must not display a stale warning');
+  const missing = workspace([item]);
+  missing.api.rename(item.id);
+  missing.api.custom.pop();
+  missing.query('#confirmRenameTemplate').onclick();
+  assert.match(missing.events.at(-1),/찾을 수 없습니다/);
+  assert.deepEqual(missing.writes, []);
   const b=workspace([item]),file=pendingFile(),pending=b.api.import(file);
   b.api.rename(item.id);b.query('#renameTemplateName').value='대기 중 변경';b.query('#confirmRenameTemplate').onclick();
   file.resolve(await templateFile(item).arrayBuffer());await pending;
@@ -434,4 +441,62 @@ for (const [action, name, button] of [
   confirm();
   assert.deepEqual(f.writes, ['moment-templates-v1']);
   assert.equal(f.api.custom.at(-1).name, '한글');
+});
+
+for (const [action, suffix] of [
+  ['save', 'Custom'], ['rename', 'Rename'], ['duplicate', 'Duplicate'],
+  ['remove', 'Remove'], ['update', 'Update']
+]) {
+  const selector = action === 'save' ? '#saveCustomTemplate' : '#confirm' + suffix + 'Template';
+  test(`retired template ${action} handlers cannot mutate a later dialog`, () => {
+    const source = saveCustomTemplate('original', createDemoProject());
+    const f = workspace([source]);
+    f.api[action](source.id);
+    const confirm = f.query(selector).onclick, cancel = f.query('#cancel' + suffix + 'Template').onclick;
+    for (const field of ['#customTemplateName', '#renameTemplateName', '#duplicateTemplateName']) {
+      f.query(field).value = 'changed';
+    }
+    f.api[action](source.id);
+    const events = [...f.events];
+    cancel?.();
+    confirm();
+    assert.deepEqual(f.events, events);
+    assert.deepEqual(f.writes, []);
+    assert.deepEqual(f.api.custom, [source]);
+    const current = f.query(selector).onclick;
+    current();
+    const after = [...f.events];
+    current();
+    assert.equal(f.writes.length, 1);
+    assert.deepEqual(f.events, after);
+  });
+  if (action !== 'save') test(`canceling template ${action} invalidates both buttons`, () => {
+    const source = saveCustomTemplate('original', createDemoProject());
+    const f = workspace([source]);
+    f.api[action](source.id);
+    const cancel = f.query('#cancel' + suffix + 'Template').onclick;
+    f.query('#renameTemplateName').value = 'changed';
+    f.query('#duplicateTemplateName').value = 'copy';
+    cancel();
+    cancel();
+    f.query(selector).onclick();
+    assert.equal(f.events.filter(value => value === 'close').length, 1);
+    assert.deepEqual(f.writes, []);
+  });
+}
+
+test('save rechecks the last library slot after concurrent imports and allows retry', () => {
+  const source = saveCustomTemplate('existing', createDemoProject());
+  const f = workspace(Array.from({length:19}, (_, i) => ({...source, id:'custom-' + i})));
+  f.api.save();
+  const confirm = f.query('#saveCustomTemplate').onclick;
+  f.query('#customTemplateName').value = 'new';
+  f.api.custom.push(source);
+  confirm();
+  assert.match(f.events.at(-1), /20개까지/);
+  assert.deepEqual(f.writes, []);
+  f.api.custom.pop();
+  confirm();
+  assert.equal(f.api.custom.at(-1).name, 'new');
+  assert.equal(f.writes.length, 1);
 });

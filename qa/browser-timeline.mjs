@@ -1,0 +1,80 @@
+// Check work and focus, not wall-clock time. Use the demo and the public
+// command bridge so the normal history, inspector and track updates all run.
+async function exerciseTimeline() {
+  const $ = selector => document.querySelector(selector);
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  const execute = async (command, args) => {
+    const result = await window.moment.execute(command, args);
+    check(result.ok, command + ': ' + result.error?.message);
+  };
+  const captions = $('#captionTrack');
+  await execute('captions.replace', {captions: Array.from({length:10000}, (_, index) => ({
+    start:index / 1000, end:(index + 1) / 1000, text:'line ' + index,
+  }))});
+  check(captions.childElementCount === 10000, 'Missing captions in a 10,000-cue timeline');
+  const focus = captions.children[5000];
+  focus.focus({preventScroll:true});
+  let blurs = 0;
+  focus.addEventListener('blur', () => blurs++);
+  let changed = 0;
+  const countNodes = records => {
+    for (const record of records) changed += record.addedNodes.length + record.removedNodes.length;
+  };
+  const observer = new MutationObserver(countNodes);
+  observer.observe(captions, {childList:true});
+  function checkChanges(expected, action) {
+    countNodes(observer.takeRecords());
+    check(changed === expected, action + ' changed ' + changed + ' caption nodes, expected ' + expected);
+    changed = 0;
+  }
+  await execute('captions.update', {captionIndex:3, patch:{text:'수정'}});
+  checkChanges(0, 'Editing text');
+  check(captions.children[3].textContent === '수정', 'Caption text did not change');
+  await execute('timeline.replace', {clips:[{start:0.001, end:12}]});
+  checkChanges(1, 'Trimming one cue');
+  check(captions.childElementCount === 9999 && captions.children[4999] === focus, 'Trim replaced surviving cues');
+  await execute('captions.update', {captionIndex:1, patch:{start:10, end:10.1}});
+  checkChanges(2, 'Delaying one cue');
+  const delayed = () => captions.children[4998] === focus && captions.lastElementChild.dataset.captionKey === '1:0';
+  check(delayed(), 'Delayed cue is in the wrong slot');
+  $('#undoButton').click();
+  check(captions.children[4999] === focus && captions.firstElementChild.dataset.captionKey === '1:0',
+    'Undo lost the caption order');
+  $('#redoButton').click();
+  check(delayed(), 'Redo lost the caption order');
+  check(!blurs && document.activeElement === focus, 'A neighboring caption lost focus');
+  observer.disconnect();
+
+  await execute('captions.replace', {captions:[]});
+  const clips = $('#videoTrack');
+  await execute('timeline.replace', {clips:[{start:8,end:12},{start:2,end:5},{start:7,end:8},{start:0,end:1}]});
+  for (const [index, remaining] of [[1,3], [2,2]]) {
+    clips.children[index].click();
+    $('#deleteButton').click();
+    check(clips.childElementCount === remaining && clips.children[1].classList.contains('active') &&
+      +$('#seek').value === 4, 'Deleting clip ' + index + ' lost the surviving selection or playhead');
+  }
+  await execute('timeline.replace', {clips:Array.from({length:1000}, (_, i) => ({start:i % 11, end:i % 11 + 1}))});
+  const target = clips.children[500];
+  target.focus({preventScroll:true});
+  const changes = new MutationObserver(() => {});
+  changes.observe(clips, {attributes:true, childList:true, subtree:true});
+  target.click();
+  const first = changes.takeRecords().length;
+  target.click();
+  const again = changes.takeRecords().length;
+  changes.disconnect();
+  check(first <= 4 && again === 0, 'Clip selection caused ' + first + ' changes, repeated click caused ' + again);
+  check(clips.childElementCount === 1000 && clips.querySelectorAll('.active').length === 1 &&
+    clips.querySelectorAll('[aria-pressed="true"]').length === 1 && target.matches('.active[aria-pressed="true"]') &&
+    document.activeElement === target && +$('#seek').value === 500, 'Clip activation lost focus, selection or position');
+}
+
+export async function checkTimeline(context, origin) {
+  const page = await context.newPage();
+  await page.goto(origin);
+  await page.evaluate(() => window.moment.ready);
+  await page.locator('[data-panel="captions"]').click();
+  await page.evaluate(exerciseTimeline);
+  return 'Timeline checks passed for 10,000 captions, undo/redo, clip deletion and selection across 1,000 clips.';
+}

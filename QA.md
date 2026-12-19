@@ -7,7 +7,7 @@
 | 확인할 내용 | 명령·자료 | 확인하는 범위 |
 |---|---|---|
 | 전체 회귀 | `npm test` · [CI](https://github.com/bugtype/moment-shorts-cut/actions/workflows/ci.yml) | 문법·공통 명령·모의 DOM/미디어, 실제 CLI/stdio 프로세스·파일 입출력·로컬 HTTP |
-| Chrome 화면·저장 검사 | [`node qa/browser.mjs --chrome`](docs/BROWSER_QA.md#chrome-layout) | 세 언어의 화면 배치와 키보드 초점, 탭 간 충돌, 저장 공간 부족과 원본 복구 |
+| Chrome 화면·편집·저장 검사 | [`node qa/browser.mjs --chrome`](docs/BROWSER_QA.md#chrome-layout) | 세 언어의 화면 배치와 키보드 초점, 자막 1만 개와 클립 1,000개 편집, 탭 간 충돌, 저장 공간 부족과 원본 복구 |
 | 서비스 사용 | `node examples/use-editor-service.mjs` | 공통 명령·검증·모의 미디어 작업 제공자; 실제 인코딩 아님 |
 | MCP 왕복 | `node examples/use-mcp-client.mjs` | 실제 로컬 stdio의 가져오기·편집·오류 복구·JSON/SRT 추출·새 세션 복원 |
 | 실제 브라우저 증거 | [2026-12-18 기록](docs/BROWSER_QA_2026-12-18.md) · [2026-10-23 기록](docs/BROWSER_QA.md) | Chrome의 탭 간 저장·복구, 대용량 파일 대조, 자막·클립 성능과 Chrome·WebKit의 4초 합성 출력 및 제한 |

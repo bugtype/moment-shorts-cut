@@ -123,6 +123,28 @@ test('only parser-clamped output endpoint maps to exact captured timeline end', 
     assert.equal(f.evaluate('history.length'), 1);
 });
 
+test('the import dialog does not read a file until the active control finishes composing', async () => {
+    const f = await fixture(), d = deferredFile();
+    f.open(); f.file(d.file);
+    const notify = (id, type) => {
+        const listeners = f.elementEvents.get('#subtitleImport' + id).get(type);
+        assert.equal(listeners?.size, 1);
+        for (const handler of listeners) handler(new Event(type));
+    };
+    notify('Clock', 'compositionstart');
+    notify('Mode', 'compositionstart');
+    notify('Clock', 'compositionend');
+    await f.confirm();
+    assert.equal(d.reads(), 0);
+    notify('Mode', 'compositionend');
+    const review = f.confirm();
+    assert.equal(d.reads(), 1);
+    d.finish();
+    await review;
+    assert.equal(f.element('#modal').open, true);
+    assert.equal(f.evaluate('history.length'), 0);
+});
+
 test('long-hour output review retains both cues and Apply refuses atomically at the existing caption time limit', async () => {
     const f = await fixture(), project = f.evaluate('state');
     project.duration = 1002;

@@ -73,6 +73,18 @@ async function checkDrafts() {
   $('#undoButton').click();
   if ((await read()).start !== 1) throw new Error('Trim undo failed');
   $('[data-panel="captions"]').click();
+  $('#inspectCaptions').click();
+  const threshold = $('#captionInspectionThreshold');
+  threshold.value = '1';
+  $('#runCaptionInspection').click();
+  if (!$('#saveCaptionFindings')) throw new Error('Caption inspection failed');
+  fire(threshold, 'compositionstart');
+  $('#runCaptionInspection').click();
+  if ($('#saveCaptionFindings')) throw new Error('Caption inspection retained stale results');
+  fire(threshold, 'compositionend');
+  $('#runCaptionInspection').click();
+  if (!$('#saveCaptionFindings')) throw new Error('Caption inspection could not restart');
+  $('#closeModal').click();
   const count = async () => (await edit('project.get')).project.captions.length;
   const initial = await count();
   $('#removeCaptionRange').click();

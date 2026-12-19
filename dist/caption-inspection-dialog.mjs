@@ -1,3 +1,4 @@
+import { bindComposition } from './composition-events.mjs';
 import {t, text, attrs, mark, message} from './i18n.mjs';
 import {prepareCommand} from './core/commands.mjs';
 import {decimalTime} from './ui-format.mjs';
@@ -48,8 +49,9 @@ export function createCaptionInspectionDialog({getProject, getMedia = () => [], 
             control.oninput = invalidate; control.onchange = invalidate;
         }
         for (const control of [input,minimum,maximum,overlaps,filter]) {
-            control.oncompositionstart = () => { composingControls.add(control); invalidate(); };
-            control.oncompositionend = () => composingControls.delete(control);
+            bindComposition(control,
+                () => { if (owns()) { composingControls.add(control); invalidate(); } },
+                () => composingControls.delete(control));
         }
         function inspect(event) {
             if (!owns() || composing(event) || !isCurrentPanel()) return;

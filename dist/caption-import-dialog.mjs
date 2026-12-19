@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { text, mark, t, message, setValidity, setText } from './i18n.mjs';
 import { esc } from './ui-format.mjs';
 import { MAX_CAPTIONS } from './captions.mjs';
@@ -34,7 +35,6 @@ export function createCaptionImportDialog(app, blocked) {
         clock.value = 'source';
         let attemptVersion = 0;
         let pending = false;
-        let composing = null;
         let prepared = null;
         const report = $('#subtitleImportReport');
         const clearReview = () => {
@@ -45,6 +45,8 @@ export function createCaptionImportDialog(app, blocked) {
 
         const ownsDialog = () => generation === owner && app.modal.open &&
             $('#confirmSubtitleImport') === confirm;
+        const inputs = [fileInput, clock, action];
+        const isComposing = trackComposition(inputs, ownsDialog);
         const originalContextIsCurrent = () => app.state === project &&
             JSON.stringify(app.state) === contents && app.panel === 'captions' &&
             app.selected === selected && app.sources.videoFile === media[0] &&
@@ -76,8 +78,7 @@ export function createCaptionImportDialog(app, blocked) {
         };
 
         confirm.onclick = async event => {
-            if (!ownsDialog() || pending || blocked() || composing ||
-                event?.isComposing || event?.keyCode === 229) return;
+            if (!ownsDialog() || pending || blocked() || isComposing(event)) return;
             if (!originalContextIsCurrent()) {
                 app.toast(message('panels.subtitleImportStale'));
                 return;
@@ -158,7 +159,7 @@ export function createCaptionImportDialog(app, blocked) {
             }
         };
 
-        for (const input of [fileInput, clock, action]) {
+        for (const input of inputs) {
             input.onchange = () => {
                 if (ownsDialog()) {
                     attemptVersion++;
@@ -168,12 +169,6 @@ export function createCaptionImportDialog(app, blocked) {
                     clearReview();
                     setText($('#subtitleImportWarning'), action.value === 'append' ? 'panels.subtitleAppendWarning' : 'panels.subtitleReplaceWarning');
                 }
-            };
-            input.oncompositionstart = () => {
-                if (ownsDialog()) composing = input;
-            };
-            input.oncompositionend = () => {
-                if (ownsDialog() && composing === input) composing = null;
             };
             // File/select Enter belongs to native activation, not form submission.
         }

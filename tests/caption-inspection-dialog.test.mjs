@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -11,7 +12,7 @@ function fixture() {
  const mount=(html,root=false)=>{
   if(root)nodes.clear();else for(const key of nodes.keys())if(/^#inspect(Caption|Occurrence)/.test(key))nodes.delete(key);
   for(const match of html.matchAll(/\bid="([^"]+)"/g)){
-   const node={value:'',focus(){events.push(['focus',match[1]]);}};
+   const node=new EventControl({value:'',focus(){events.push(['focus',match[1]]);}});
    let contents='';Object.defineProperty(node,'innerHTML',{get:()=>contents,set:value=>{contents=value;mount(value);}});nodes.set('#'+match[1],node);
   }
  };
@@ -89,6 +90,21 @@ test('same-object edits, API replacements and undo-like replacements invalidate 
   const f=fixture();f.controller.open();f.run();const old=f.query('#inspectOccurrence0').onclick;change(f);old();assert.match(f.query('#captionInspectionResults').innerHTML,/다시 검사/);assert.ok(!f.events.some(e=>e[0]==='seek'||e[0]==='caption'));old();
   f.run();f.query('#inspectCaption0').onclick();assert.ok(f.events.some(e=>e[0]==='caption'));
  }
+});
+
+test('composition immediately retires a report and requires an explicit new inspection', () => {
+ const f = fixture();
+ f.controller.open(); f.run('1');
+ const input = f.query('#captionInspectionThreshold'), previous = f.query('#inspectCaption0').onclick;
+ input.dispatchEvent(new Event('compositionstart'));
+ assert.equal(f.query('#captionInspectionResults').innerHTML, '');
+ f.query('#runCaptionInspection').onclick();
+ assert.equal(f.query('#captionInspectionResults').innerHTML, '');
+ input.dispatchEvent(new Event('compositionend'));
+ previous();
+ assert.ok(!f.events.some(e => e[0] === 'caption'));
+ f.query('#runCaptionInspection').onclick();
+ assert.ok(f.query('#inspectCaption0'));
 });
 test('closed/replaced dialogs, stale report buttons and busy navigation never act',()=>{
  for(const close of [f=>f.modal.close(),f=>f.replace(),f=>f.controller.open()]){

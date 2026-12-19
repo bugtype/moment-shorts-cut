@@ -91,6 +91,46 @@ test('caption row handlers read the current project and preserve field metadata'
   }
 });
 
+for (const [field, value] of [
+  ['text', '한글'], ['keywords', '한글'], ['speaker', '1'], ['start', '0.1'], ['end', '1.5']
+]) test(`caption ${field} only commits changes after composition`, () => {
+  const f = fixture(), input = f.query('[data-caption-' + field + ']');
+  const before = structuredClone(f.project());
+  f.target.dispatchEvent(new Event('compositionstart'));
+  input.value = value;
+  input.onchange();
+  f.target.dispatchEvent(new Event('compositionend'));
+  input.onchange({isComposing:true});
+  input.onchange({keyCode:229});
+  assert.deepEqual(f.log, []);
+  assert.deepEqual(f.project(), before);
+  input.onchange();
+  assert.equal(f.project().captions[0][field], ['start','end'].includes(field) ? Number(value) : value);
+  assert.equal(f.log.filter(event => event[0] === 'edit').length, 1);
+});
+
+test('canceled caption composition preserves parsed text and keywords without an edit', () => {
+  const f = fixture(), cue = f.project().captions[0];
+  cue.text = 'A\r\nB\0C';
+  cue.keywords = 'red\nblue';
+  const text = f.query('[data-caption-text]'), keywords = f.query('[data-caption-keywords]');
+  text.value = 'A\nB�C';
+  keywords.value = 'redblue';
+  f.render();
+  for (const input of [text, keywords]) {
+    f.target.dispatchEvent(new Event('compositionstart'));
+    f.target.dispatchEvent(new Event('compositionend'));
+    input.onchange();
+  }
+  assert.deepEqual(f.log, []);
+  assert.equal(cue.text, 'A\r\nB\0C');
+  assert.equal(cue.keywords, 'red\nblue');
+  text.value = 'Changed'; text.onchange();
+  text.value = 'A\nB�C'; text.onchange();
+  assert.equal(cue.text, text.value);
+  assert.equal(f.log.filter(event => event[0] === 'edit').length, 2);
+});
+
 test('caption text commits keep the UTF-16 limit without truncating or normalizing drafts', () => {
   const f = fixture(), input = f.query('[data-caption-text]');
   for (const text of ['한'.repeat(2000), '🎬'.repeat(1000), 'e\u0301'.repeat(1000), '', ' \n ']) {

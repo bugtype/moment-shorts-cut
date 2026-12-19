@@ -210,8 +210,6 @@ export function createCaptionPanel({
                 $('#splitCaptionRange') === splitRangeButton && canTransformRows())
                 splitRange?.(page * CAPTION_PAGE_SIZE, Number($('#captionChunkSize').value));
         };
-        $$('[data-caption-keywords]').forEach(el => el.onchange = () => edit(() => getProject().captions[+el.dataset.captionKeywords].keywords = el.value));
-        $$('[data-caption-speaker]').forEach(el => el.onchange = () => edit(() => getProject().captions[+el.dataset.captionSpeaker].speaker = el.value));
         $('#generateCaptions').onclick = actions.generate;
         $('#addCaption').onclick = () => {
             if (composing) return;
@@ -291,31 +289,38 @@ export function createCaptionPanel({
             if (execute('captions.remove', { captionIndex: index }))
                 focusCaption(Math.min(index, getProject().captions.length - 1));
         });
-        $$('[data-caption-text]').forEach(el => el.onchange = () => {
-            if (el.value.length > 2000) {
-                toast(message('errors.cueLength'));
-                return;
-            }
-            edit(() => getProject().captions[+el.dataset.captionText].text = el.value);
-            search.update();
-        });
-        for (const side of ['start', 'end'])
-            $$(`[data-caption-${side}]`).forEach(el => el.onchange = () => {
-                const i = +el.dataset[side === 'start' ? 'captionStart' : 'captionEnd'];
-                const c = getProject().captions[i], value = +el.value;
-                if (!el.value.trim() || !Number.isFinite(value) || value < 0 || value > 86400 ||
-                    value > (c.basis === 'timeline' ? getDuration() : getProject().duration) ||
-                    (side === 'start' ? value >= c.end : value <= c.start)) {
-                    toast(message('panels.captionTimingInvalid'));
-                    el.value = decimalTime(c[side]);
+        for (const {input, field, index, displayed, model} of renderedRows) {
+            input.onchange = event => {
+                if (field === 'text' && input.value.length > 2000) {
+                    toast(message('errors.cueLength'));
                     return;
                 }
-                edit(() => c[side] = value);
-            });
+                if (composing || event?.isComposing || event?.keyCode === 229) return;
+                const caption = getProject().captions[index];
+                if (!caption) return;
+                if (field === 'start' || field === 'end') {
+                    const value = Number(input.value);
+                    if (!input.value.trim() || !Number.isFinite(value) || value < 0 || value > 86400 ||
+                        value > (caption.basis === 'timeline' ? getDuration() : getProject().duration) ||
+                        (field === 'start' ? value >= caption.end : value <= caption.start)) {
+                        toast(message('panels.captionTimingInvalid'));
+                        input.value = decimalTime(caption[field]);
+                        return;
+                    }
+                    edit(() => caption[field] = value);
+                    return;
+                }
+                // An IME cancellation may send change with the browser's original
+                // normalized display. Preserve the authored CR/LF and NUL bytes.
+                if (caption[field] === model && input.value === displayed) return;
+                edit(() => caption[field] = input.value);
+                if (field === 'text') search.update();
+            };
+        }
         // Detached controls no longer own the rendered row indices or pager state.
         const controls = [
-            ...$$('[data-caption-text]'), ...$$('[data-caption-start]'), ...$$('[data-caption-end]'),
-            ...$$('[data-view-caption]'), ...$$('[data-split-caption]'), ...$$('[data-merge-caption]'), ...$$('[data-caption-keywords]'), ...$$('[data-caption-speaker]'), ...$$('[data-delete-caption]'),
+            ...renderedRows.map(row => row.input),
+            ...$$('[data-view-caption]'), ...$$('[data-split-caption]'), ...$$('[data-merge-caption]'), ...$$('[data-delete-caption]'),
             ...['captionFind', 'captionReplacement', 'previousCaptionPage', 'nextCaptionPage',
                 'captionPageNumber', 'goCaptionPage', 'previousCaptionMatch', 'nextCaptionMatch', 'replaceCaptionMatch', 'replaceAllCaptions', 'replaceCaptionRange', 'splitLongCaptions', 'splitCaptionRange',
                 'addCaption', 'removeCaptionRange', 'importSrt', 'captionExportFormat', 'captionExportScope', 'downloadCaptions', 'generateCaptions',

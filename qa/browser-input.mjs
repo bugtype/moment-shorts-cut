@@ -72,6 +72,20 @@ async function checkDrafts() {
   if ((await read()).start !== 2.125) throw new Error('Current trim draft did not apply');
   $('#undoButton').click();
   if ((await read()).start !== 1) throw new Error('Trim undo failed');
+  $('[data-panel="captions"]').click();
+  const cueText = async () => (await edit('project.get')).project.captions[0].text;
+  const cue = $('#captionRows textarea'), original = await cueText();
+  cue.focus();
+  fire(cue, 'compositionstart');
+  cue.value = 'ㅎ';
+  cue.dispatchEvent(new Event('change', {bubbles:true}));
+  if (await cueText() !== original) throw new Error('Caption saved a pre-edit buffer');
+  cue.value = '한글';
+  fire(cue, 'compositionend');
+  cue.dispatchEvent(new Event('change', {bubbles:true}));
+  if (await cueText() !== cue.value) throw new Error('Caption failed to commit');
+  $('#undoButton').click();
+  if (await cueText() !== original) throw new Error('Undo restored a partial caption');
   // Listeners belong to the shared panel root. Exercise a bubbling event
   // from a real child input and repeat after reusing that root.
   for (let visit = 0; visit < 2; visit++) {

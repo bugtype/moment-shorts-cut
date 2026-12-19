@@ -298,7 +298,7 @@
 .title-track-block.scene {
   top:34px;
   background:#e7efdb;
-  border-color:#ccdcb8;
+  --layer-border:#ccdcb8;
   color:#788c60
 }
 .track-labels>span:nth-child(2) {

@@ -70,6 +70,29 @@ async function exerciseTimeline() {
     document.activeElement === target && +$('#seek').value === 500, 'Clip activation lost focus, selection or position');
 }
 
+async function checkShortCues(page) {
+  await page.evaluate(async () => {
+    const edit = async (command, args) => {
+      const result = await window.moment.execute(command, args);
+      if (!result.ok) throw new Error(command + ': ' + result.error?.message);
+    };
+    await edit('title.update', {patch:{enabled:true, start:0, end:0.08}});
+    await edit('credit.update', {patch:{enabled:true, start:11.92, end:12}});
+    await edit('captions.replace', {captions:[{start:11.92, end:12, text:'끝'}]});
+  });
+  for (const [width, height] of [[390,814], [1280,850]]) {
+    await page.setViewportSize({width, height});
+    await page.evaluate(() => {
+      for (const selector of ['.title-track-block.title', '.title-track-block.credit', '.caption-block']) {
+        const button = document.querySelector(selector);
+        const track = button.parentElement.getBoundingClientRect(), rect = button.getBoundingClientRect();
+        if (Math.abs(rect.width - track.width * 0.08 / 12) > 0.1 || rect.right > track.right + 0.1)
+          throw new Error(selector + ' exceeds the duration of an 80 ms cue at width ' + window.innerWidth);
+      }
+    });
+  }
+}
+
 async function checkClipFocus(page) {
   await page.evaluate(() => {
     for (let i = 0; i < 3; i++) document.querySelector('#timelineZoom').click();
@@ -99,6 +122,7 @@ export async function checkTimeline(context, origin) {
   const page = await context.newPage();
   await page.goto(origin);
   await page.evaluate(() => window.moment.ready);
+  await checkShortCues(page);
   await page.locator('[data-panel="captions"]').click();
   await page.evaluate(exerciseTimeline);
   await checkClipFocus(page);

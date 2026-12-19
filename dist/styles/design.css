@@ -353,11 +353,12 @@
   position:absolute;
   height:14px;
   top:0;
-  padding:0 6px;
+  padding:0;
+  text-indent:7px;
   background:#e9e0f0;
   color:#8d719c;
   font-size:8px;
-  border:1px solid #d9cce4;
+  box-shadow:inset 0 0 0 1px var(--layer-border,#d9cce4);
   border-radius:3px;
   white-space:nowrap;
   overflow:hidden;
@@ -368,7 +369,7 @@
   top:17px;
   background:#e4e9ed;
   color:#7a8d9a;
-  border-color:#d2dce2
+  --layer-border:#d2dce2
 }
 .empty-layer-track {
   font-size:9px;

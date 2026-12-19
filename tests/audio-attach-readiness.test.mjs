@@ -101,6 +101,29 @@ test('a throwing probe src setter leaves no timer or late error handler and pres
     f.empty();
 });
 
+test('ready data from the previous audio URL never authorizes a replacement', async () => {
+    const f = fixture(), player = f.native.element, before = f.snapshot();
+    const src = Object.getOwnPropertyDescriptor(player, 'src');
+    Object.defineProperty(player, 'src', {...src, set(value) {
+        src.set.call(this, value);
+        Object.assign(this, {currentSrc:'blob:old', readyState:4, duration:12});
+    }});
+    const pending = f.loader.loadAudio(candidate);
+    await f.probe();
+    f.native.emit('loadeddata');
+    await settle();
+    assert.deepEqual(f.writes, []);
+    assert.equal(f.snapshot(), before);
+    assert.equal(f.app.loadingMedia, true);
+    player.currentSrc = player.src;
+    f.native.ready(8);
+    await pending;
+    assert.equal(f.sources.audioFile, candidate);
+    assert.deepEqual(f.writes, ['media', 'settings']);
+    assert.deepEqual(f.revoked, ['blob:old']);
+    f.empty();
+});
+
 test('audio adoption waits for the actual source so first explicit playback starts at zero', async () => {
     for (const withAudio of [false, true]) {
         const f = fixture(withAudio), before = f.snapshot();

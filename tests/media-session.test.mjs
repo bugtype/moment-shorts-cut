@@ -79,6 +79,38 @@ test('video thumbnails fit the whole source within existing raster bounds withou
   assert.equal(f.canvases.length, 0);
 });
 
+test('readiness waits for decoded data belonging to the requested URL, including after a late event', async () => {
+  const f = mediaFixture(), player = new EventTarget();
+  Object.assign(player, {src:'blob:old', currentSrc:'blob:old', readyState:4});
+  let complete = false;
+  const pending = f.sources.waitForMedia(player, 'loadeddata', 'decode failed', 'blob:next')
+    .then(() => { complete = true; });
+  for (const [currentSrc, readyState] of [['blob:old', 4], ['', 0], ['blob:next', 1]]) {
+    Object.assign(player, {currentSrc, readyState});
+    player.dispatchEvent(new Event('loadeddata'));
+    await Promise.resolve();
+    assert.equal(complete, false, 'late event or metadata alone must not publish this source');
+    assert.deepEqual(f.log, []);
+  }
+  player.readyState = 2;
+  player.dispatchEvent(new Event('loadeddata'));
+  await pending;
+  assert.equal(complete, true);
+  player.dispatchEvent(new Event('error'));
+  player.dispatchEvent(new Event('loadeddata'));
+  assert.deepEqual(f.log, [['clear', 1]]);
+});
+
+test('loadeddata cannot publish a player whose decode has already failed', async () => {
+  const f = mediaFixture();
+  const pending = f.sources.waitForMedia(f.video, 'loadeddata', 'decode failed', 'blob:next');
+  Object.assign(f.video, {currentSrc:'blob:next', readyState:2, error:{code:3}});
+  f.video.events.get('loadeddata')();
+  await assert.rejects(pending, /decode failed/);
+  assert.equal(f.video.events.size, 0);
+  assert.deepEqual(f.log, [['clear', 1]]);
+});
+
 test('media readiness clears listeners on success, error and timeout', async () => {
   for (const outcome of ['loadeddata', 'error', 'timeout']) {
     const f = mediaFixture(), pending = f.sources.waitForMedia(f.video, 'loadeddata', 'decode failed');

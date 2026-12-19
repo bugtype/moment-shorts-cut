@@ -20,12 +20,18 @@ export function createMediaSources({ video, audio }, {
     };
     function waitForMedia(element, event, message, sourceURL) {
         return new Promise((resolve, reject) => {
+            const expected = sourceURL ?? element.src;
             const cleanup = () => {
                 clearTimer(timer);
                 element.removeEventListener(event, loaded);
                 element.removeEventListener('error', failed);
             };
             const loaded = () => {
+                // A late notification can still describe the previous source.
+                // Keep the listener until this URL has the requested data.
+                if (element.error) return failed();
+                if (expected && element.currentSrc !== undefined && element.currentSrc !== expected) return;
+                if (event === 'loadeddata' && element.readyState < 2) return;
                 cleanup();
                 resolve();
             }, failed = () => {
@@ -39,7 +45,7 @@ export function createMediaSources({ video, audio }, {
             // Register before assignment so even an immediate event is observed.
             // A rejected assignment must settle this waiter and remove its timeout.
             try {
-                element.addEventListener(event, loaded, { once: true });
+                element.addEventListener(event, loaded);
                 element.addEventListener('error', failed, { once: true });
                 if (sourceURL !== undefined) element.src = sourceURL;
             } catch { failed(); }

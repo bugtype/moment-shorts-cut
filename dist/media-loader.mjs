@@ -126,7 +126,7 @@ export function createMediaLoader(app, {
             app.audio.src = url;
             // Native media events are queued after src assignment. A ready
             // element needs no second event; otherwise wait for decoded data.
-            if (app.audio.readyState < 2)
+            if (app.audio.readyState < 2 || (app.audio.currentSrc !== undefined && app.audio.currentSrc !== url))
                 await app.sources.waitForMedia(app.audio, 'loadeddata', msg('errors.audioFormat'));
             if (!(app.audio.duration > 0) || app.audio.error)
                 throw new LocalizedError(msg('errors.audioFormat'));

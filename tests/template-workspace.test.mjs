@@ -26,7 +26,10 @@ function workspace(templates = [], options = {}) {
     toast: message => result.events.push(formatError(message)),
     download: (blob, name) => result.downloads.push({ blob, name }),
   }, {
-    readStorage: key => stored.get(key) ?? null,
+    readStorage: key => {
+      if (result.readFailure === key) throw Error('temporary read failure');
+      return stored.get(key) ?? null;
+    },
     writeStorage: (key, value) => {
       result.writes.push(key);
       if (key === result.failKey) throw new Error('synthetic quota failure');
@@ -499,4 +502,81 @@ test('save rechecks the last library slot after concurrent imports and allows re
   confirm();
   assert.equal(f.api.custom.at(-1).name, 'new');
   assert.equal(f.writes.length, 1);
+});
+
+test('a stale template writer cannot erase a different tab’s entries or its deletion', () => {
+  const source = saveCustomTemplate('old', createDemoProject()), key = 'moment-templates-v1';
+  for (const replacement of [JSON.stringify([{...source, name:'new'}]), null, 'broken']) {
+    const f = workspace([source]);
+    f.api.rename(source.id);
+    f.query('#renameTemplateName').value = 'local';
+    if (replacement == null) f.stored.delete(key);
+    else f.stored.set(key, replacement);
+    f.query('#confirmRenameTemplate').onclick();
+    assert.deepEqual(f.writes, []);
+    assert.deepEqual(f.api.custom, [source]);
+    assert.equal(f.stored.get(key) ?? null, replacement);
+    assert.equal(f.query('#renameTemplateName').value, 'local');
+    assert.match(f.events.at(-1), /새로고침/);
+    f.api.favorite('reference');
+    assert.deepEqual(f.writes, ['moment-favorites-v1']);
+  }
+});
+
+test('favorite conflicts restore the mounted list while other template writes still work', () => {
+  const f = workspace(), key = 'moment-favorites-v1', favorites = f.api.favorites;
+  f.stored.set(key, '["reference"]');
+  f.api.favorite('punch');
+  assert.deepEqual(f.writes, []);
+  assert.equal(f.stored.get(key), '["reference"]');
+  assert.equal(f.api.favorites, favorites);
+  assert.deepEqual(favorites, []);
+  assert.match(f.events.at(-1), /새로고침/);
+  f.api.save();
+  f.query('#customTemplateName').value = 'mine';
+  f.query('#saveCustomTemplate').onclick();
+  assert.equal(f.api.custom.length, 1);
+  assert.deepEqual(f.writes, ['moment-templates-v1']);
+  assert.equal(f.stored.get(key), '["reference"]');
+});
+
+test('delayed template imports recheck the stored collection just before writing', async () => {
+  const f = workspace(), file = pendingFile(), pending = f.api.import(file);
+  const item = saveCustomTemplate('incoming', createDemoProject());
+  const external = JSON.stringify([{...item, name:'added elsewhere'}]);
+  f.stored.set('moment-templates-v1', external);
+  file.resolve(await templateFile(item).arrayBuffer());
+  await pending;
+  assert.deepEqual(f.writes, []);
+  assert.equal(f.stored.get('moment-templates-v1'), external);
+  assert.deepEqual(f.api.custom, []);
+  assert.match(f.events.at(-1), /새로고침/);
+});
+
+test('failed preflight reads preserve both collections and permit retry against the same baseline', () => {
+  const f = workspace();
+  f.api.save();
+  f.query('#customTemplateName').value = 'retained';
+  const save = f.query('#saveCustomTemplate').onclick;
+  f.readFailure = 'moment-templates-v1';
+  save();
+  assert.deepEqual(f.writes, []);
+  assert.deepEqual(f.api.custom, []);
+  f.readFailure = '';
+  save();
+  const id = f.api.custom[0].id;
+  f.api.rename(id);
+  f.query('#renameTemplateName').value = 'next';
+  f.query('#confirmRenameTemplate').onclick();
+  assert.equal(f.api.custom[0].name, 'next');
+  assert.equal(f.writes.length, 2);
+  f.readFailure = 'moment-favorites-v1';
+  f.api.favorite(id);
+  assert.deepEqual(f.api.favorites, []);
+  f.readFailure = '';
+  f.api.favorite(id);
+  assert.deepEqual(f.api.favorites, [id]);
+  f.api.favorite(id);
+  assert.deepEqual(f.api.favorites, []);
+  assert.equal(f.writes.length, 4);
 });

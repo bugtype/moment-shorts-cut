@@ -18,6 +18,7 @@ function deferredFile() {
 }
 function workspace(templates = [], makeId) {
     const nodes = new Map(), project = createDemoProject();
+    const storage = new Map([['moment-templates-v1', JSON.stringify(templates)], ['moment-favorites-v1', '["clean"]']]);
     const result = { writes: [], downloads: [], events: [], fail: false, refreshes: 0, project };
     const query = id => {
         if (!nodes.has(id)) nodes.set(id, new EventControl({ value: '', focus() {} }));
@@ -30,10 +31,11 @@ function workspace(templates = [], makeId) {
         toast: value => result.events.push(formatError(value)),
         download: (blob, name) => result.downloads.push({ blob, name })
     }, {
-        readStorage: key => key === 'moment-templates-v1' ? JSON.stringify(templates) : '["clean"]',
+        readStorage: key => storage.get(key) ?? null,
         writeStorage(key, value) {
             result.writes.push({ key, value });
             if (result.fail) throw Error('quota');
+            storage.set(key, value);
         },
         mount: (_, api) => { result.api = api; },
         ...(makeId ? { makeId } : {})

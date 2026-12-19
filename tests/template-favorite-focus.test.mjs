@@ -118,7 +118,12 @@ test('actual app favorite writes once, preserves editor state and handles failed
     root.querySelector = selector => selector === '#templateGrid' ? dom.grid : query(selector);
     root.querySelectorAll = selector => selector === '[data-favorite]' ? dom.stars() : queryAll(selector);
     let writes = 0, fail = false;
-    f.context.localStorage.setItem = () => { writes++; if (fail) throw Error('storage full'); };
+    const store = f.context.localStorage.setItem;
+    f.context.localStorage.setItem = (key, value) => {
+        writes++;
+        if (fail) throw Error('storage full');
+        store(key, value);
+    };
     vm.runInContext("panel = 'templates'; renderPanel();", f.context);
     const before = f.evaluate('({state, history, future, current, playing})');
     const recipe = () => dom.stars().find(star => star.dataset.favorite === 'recipe');

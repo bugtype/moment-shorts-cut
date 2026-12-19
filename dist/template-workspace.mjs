@@ -56,6 +56,7 @@ export function createTemplateWorkspace({
     }
     const galleryUI = { query: '', category: '전체' };
     let savedTemplates = [], favoriteTemplates = [], templateLibraryError = '';
+    const stored = new Map();
     function renderAndFocusTemplate(id, render = refresh) {
         const previous = galleryGeneration, dialog = dialogGeneration;
         const query = galleryUI.query, category = galleryUI.category;
@@ -66,7 +67,8 @@ export function createTemplateWorkspace({
         galleryView?.focusTemplate(id);
     }
     try {
-        const library = readTemplateLibrary(readStorage('moment-templates-v1'), readStorage('moment-favorites-v1'));
+        for (const key of ['moment-templates-v1', 'moment-favorites-v1']) stored.set(key, readStorage(key));
+        const library = readTemplateLibrary(stored.get('moment-templates-v1'), stored.get('moment-favorites-v1'));
         savedTemplates = library.templates;
         favoriteTemplates = library.favorites;
     }
@@ -84,14 +86,21 @@ export function createTemplateWorkspace({
             return false;
         try {
             validateTemplateLibrary(savedTemplates, favoriteTemplates);
-            // Each action changes one collection; avoid a second write that could partially fail.
-            writeStorage(key, JSON.stringify(items));
-            return true;
+            // Compare just the collection being written, including after asynchronous imports.
+            // localStorage has no atomic compare-and-set across simultaneous tab writes.
+            const next = JSON.stringify(items);
+            if (readStorage(key) === stored.get(key)) {
+                writeStorage(key, next);
+                stored.set(key, next);
+                return true;
+            }
         }
         catch {
             toast(message('templates.saveError'));
             return false;
         }
+        toast(message('templates.saveConflict'));
+        return false;
     }
     // Capture previous in the first argument, before evaluating the candidate.
     function replaceSavedTemplates(previous, next) {

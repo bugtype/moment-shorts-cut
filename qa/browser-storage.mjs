@@ -7,9 +7,42 @@ async function open(context, origin) {
   return page;
 }
 
+async function checkTemplateTabs(first, second) {
+  const attempt = (page, index) => page.evaluate(index => {
+    const $ = selector => document.querySelector(selector);
+    $('[data-panel="templates"]').click();
+    const stars = document.querySelectorAll('[data-favorite]');
+    stars[index].click();
+    const favoriteWarning = $('#toast').dataset.i18n;
+    $('#saveMyTemplate').click();
+    $('#customTemplateName').value = index ? 'Stale template' : 'First template';
+    $('#saveCustomTemplate').click();
+    const result = {
+      favorites: localStorage.getItem('moment-favorites-v1'),
+      templates: localStorage.getItem('moment-templates-v1'),
+      open: $('#modal').open, favoriteWarning,
+      warning: $('#modalFeedback')?.dataset.i18n, draft: $('#customTemplateName')?.value
+    };
+    if (result.open) $('#closeModal').click();
+    return result;
+  }, index);
+  const stored = await attempt(first, 0);
+  assert.equal(stored.open, false);
+  assert.equal(JSON.parse(stored.templates)[0].name, 'First template');
+  assert.equal(JSON.parse(stored.favorites).length, 1);
+  const stale = await attempt(second, 1);
+  assert.equal(stale.templates, stored.templates);
+  assert.equal(stale.favorites, stored.favorites);
+  assert.equal(stale.open, true);
+  assert.equal(stale.draft, 'Stale template');
+  assert.equal(stale.favoriteWarning, 'templates.saveConflict');
+  assert.equal(stale.warning, 'templates.saveConflict');
+}
+
 export async function checkTabs(context, origin) {
   const first = await open(context, origin);
   const second = await open(context, origin);
+  await checkTemplateTabs(first, second);
   const edit = async (page, name) => {
     const result = await page.evaluate(name => window.moment.execute('project.update', {patch:{name}}), name);
     assert.ok(result.ok, result.error?.message);
@@ -39,7 +72,7 @@ export async function checkTabs(context, origin) {
   const third = await open(context, origin);
   const restored = await third.evaluate(() => window.moment.execute('project.get'));
   assert.equal(restored.data.project.name, 'Local draft');
-  return 'Two-tab checks passed for conflict detection, stale confirmation and explicit overwrite.';
+  return 'Two-tab checks passed for templates, favorites, stale project confirmation and explicit overwrite.';
 }
 
 // Run in a fresh profile. Exercise the real storage owners with tiny binary

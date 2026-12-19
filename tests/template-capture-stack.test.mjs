@@ -113,7 +113,6 @@ test('browser save, update and content Apply retain the captured stack in all lo
       initLocale({languages: [locale], storage: null, document: f.doc});
       assert.equal(getLocale(), locale); assert.equal(f.doc.documentElement.lang, locale);
       let gallery; f.context.mountTemplateGallery = (_, options) => { gallery = options; };
-      const stored = new Map(); f.context.localStorage.setItem = (key, value) => stored.set(key, value);
       f.context.seed = project();
       vm.runInContext("state=seed;history=[];future=[];timelineCache=null;switchPanel('templates')", f.context);
       const before = f.evaluate('({state,history,future})');
@@ -128,7 +127,7 @@ test('browser save, update and content Apply retain the captured stack in all lo
       assert.equal(saved.id, id); assert.equal(saved.name, 'Stack style');
       assert.deepEqual(ids(saved.cards), ids(before.state.overlays));
       assert.equal(saved.cards[0].text, 'CARD_UPDATED'); assert.ok(gallery.favorites.includes(id));
-      assert.deepEqual(ids(JSON.parse(stored.get('moment-templates-v1'))[0].cards), ids(before.state.overlays));
+      assert.deepEqual(ids(JSON.parse(f.context.localStorage.getItem('moment-templates-v1'))[0].cards), ids(before.state.overlays));
       const beforeApply = f.evaluate('state');
       gallery.preview(saved); f.element('#applyTemplateStructure').onclick({});
       assert.deepEqual(drawnCards(f.evaluate('state')), drawnCards(beforeApply));

@@ -216,8 +216,9 @@ export function createWorkspacePanels(app) {
         };
         const trimClip = app.state.clips[app.selected], trimIndex = app.selected;
         pendingTrim = app.bindTrimDrafts({ start: '#panelTrimStart', end: '#panelTrimEnd',
-            startButton: '#panelTrimStartPlayhead', endButton: '#panelTrimEndPlayhead',
-            current: () => app.panel === 'settings' && app.selected === trimIndex && app.state.clips[trimIndex] === trimClip,
+            startButton: '#panelTrimStartPlayhead', endButton: '#panelTrimEndPlayhead', applyButton: '#panelTrimApply',
+            current: () => app.panel === 'settings' && renderGeneration === generation &&
+                app.selected === trimIndex && app.state.clips[trimIndex] === trimClip,
         });
         const moveClipButton = $('#panelMoveClip');
         moveClipButton.onclick = event => {
@@ -238,7 +239,6 @@ export function createWorkspacePanels(app) {
                 $('#panelRemoveClipRange') === removeRangeButton && app.selected === trimIndex && app.state.clips[trimIndex] === trimClip)
                 app.openClipRange(removeRangeButton);
         };
-        $('#panelTrimApply').onclick = () => app.trim($('#panelTrimStart').valueAsNumber, $('#panelTrimEnd').valueAsNumber);
     }
 
     function renderAudioPanel(target, generation) {

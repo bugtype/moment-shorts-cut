@@ -2,6 +2,7 @@ import { createPendingInputCheck } from '../../dist/pending-input.mjs';
 import { dialogEnterBlocked } from '../../dist/dialog-enter.mjs';
 import { clipSeekTime } from '../../dist/clip-seek.mjs';
 import { metadataEditBlocked } from '../../dist/metadata-edit-availability.mjs';
+import { bindComposition } from '../../dist/composition-events.mjs';
 import { buildTimelineEntries, locateTimelineEntry, timelineAtOutput, createOutputClock } from '../../dist/timeline-index.mjs';
 import {createToolFinder} from '../../dist/tool-finder.mjs';
 import { createCaptionSplitRangeDialog } from '../../dist/caption-split-range-dialog.mjs';
@@ -110,8 +111,17 @@ export async function createAppFixture({sessionMediaDependencies = {}, fontSet, 
      removeAttribute(name) { attributes.delete(name); if(name.startsWith('data-')) delete this.dataset[name.slice(5).replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase())]; },
      setCustomValidity(value) { this.validationMessage=value; },
      setPointerCapture() {},
-     addEventListener(name, handler) { if (!events.has(name)) events.set(name, new Set()); events.get(name).add(handler); },
-     removeEventListener(name, handler) { events.get(name)?.delete(handler); }, insertAdjacentHTML() {},
+     addEventListener(name, handler) {
+       if (!events.has(name)) events.set(name, new Set());
+       events.get(name).add(handler);
+       // Owner tests also retain old callbacks to simulate late events.
+       if (name === 'compositionstart' || name === 'compositionend') this['on'+name] = handler;
+     },
+     removeEventListener(name, handler) {
+       events.get(name)?.delete(handler);
+       if ((name === 'compositionstart' || name === 'compositionend') && this['on'+name] === handler)
+         this['on'+name] = null;
+     }, insertAdjacentHTML() {},
      getContext() { return context2d; },
      querySelector(selector) { return selector === '.icon' ? null : element(key + ' ' + selector); },
      querySelectorAll() { return []; },
@@ -146,7 +156,7 @@ export async function createAppFixture({sessionMediaDependencies = {}, fontSet, 
   const storage = new Map();
   const context = vm.createContext({
     document: doc, window: { addEventListener() {} }, Image: class { complete = false; },
-    metadataEditBlocked,
+    metadataEditBlocked, bindComposition,
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); } },
     requestAnimationFrame(callback) {
       pendingFrames.set(++rafCounter, callback);

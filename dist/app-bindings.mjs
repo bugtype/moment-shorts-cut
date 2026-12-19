@@ -2,6 +2,7 @@ import { adjacentCut } from './timeline-view.mjs';
 import { cardSelectionTime } from './effects.mjs';
 import { clipSeekTime } from './clip-seek.mjs';
 import { metadataEditBlocked } from './metadata-edit-availability.mjs';
+import { bindComposition } from './composition-events.mjs';
 import {t, message, setAttr} from './i18n.mjs';
 import { bindPreviewDrag, bindEditorKeyboard, bindTimelinePinch } from './editor-interactions.mjs';
 import { icon } from './ui-format.mjs';
@@ -57,8 +58,8 @@ export function bindUi(app) {
     $('#projectInput').onchange = event => event.target.files[0] && app.importProjectSettings(event.target.files[0], app.captureSettingsImportClose());
     $('#projectInput').oncancel = () => { app.captureSettingsImportClose(); };
     const nameInput = $('#projectName');
-    nameInput.oncompositionstart = () => app.inspectorView.setNameComposing(nameInput, true);
-    nameInput.oncompositionend = () => app.inspectorView.setNameComposing(nameInput, false);
+    bindComposition(nameInput, () => app.inspectorView.setNameComposing(nameInput, true),
+        () => app.inspectorView.setNameComposing(nameInput, false));
     $('#projectName').onchange = event => {
         const name = event.target.value.trim() || t('shell.untitled');
         if (name === app.state.name) {
@@ -136,10 +137,9 @@ export function bindUi(app) {
         app.scheduleSave();
     });
     const hasPendingDesktopTrim = app.bindTrimDrafts({ start: '#trimStart', end: '#trimEnd',
-        startButton: '#trimStartPlayhead', endButton: '#trimEndPlayhead',
+        startButton: '#trimStartPlayhead', endButton: '#trimEndPlayhead', applyButton: '#trimButton',
         current: () => app.inspectorView.hasTrimTarget(app.state.clips[app.selected]),
     });
-    $('#trimButton').onclick = () => app.trim($('#trimStart').valueAsNumber, $('#trimEnd').valueAsNumber);
     $('#splitButton').onclick = app.split;
     $('#duplicateClipButton').onclick = app.duplicate;
     const duplicateRangeButton = $('#duplicateClipRangeButton');

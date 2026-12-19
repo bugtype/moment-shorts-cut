@@ -36,11 +36,13 @@ async function fixture() {
                 const design = /\bdata-design="(design\.(?:title|credit)\.(?:start|end))"/.exec(tag)?.[1];
                 const id = /\bid="(panelTrimStart|panelTrimEnd)"/.exec(tag)?.[1];
                 if (!design && !id) return [];
-                return [{id, type:'number', dataset:design ? {design} : {},
-                    value:/\bvalue="([^"]*)"/.exec(tag)?.[1] || '', isConnected:true,
-                    get valueAsNumber() { return this.value.trim() === '' ? NaN : Number(this.value); },
-                    focus() { f.doc.activeElement = this; },
-                    setCustomValidity() {}, reportValidity() {}, setAttribute() {}, removeAttribute() {}}];
+                const field = f.element(`panel-${assignments}-${id || design}`);
+                Object.assign(field, {id, type:'number', dataset:design ? {design} : {},
+                    value:/\bvalue="([^"]*)"/.exec(tag)?.[1] || '', isConnected:true});
+                Object.defineProperty(field, 'valueAsNumber', {get() {
+                    return this.value.trim() === '' ? NaN : Number(this.value);
+                }});
+                return [field];
             });
         },
     });

@@ -89,6 +89,26 @@ test('changing selected occurrences still replaces Settings even for identical s
   }
 });
 
+test('an old Settings Apply cannot borrow new fields or trim an identical sibling', async () => {
+  for (const change of ['rerender', 'selection', 'panel']) {
+    const f = await fixture({clips:[{start:1, end:5}, {start:1, end:5}]});
+    const oldApply = f.element('#panelTrimApply').onclick;
+    if (change === 'selection') f.activate(1, 0);
+    else vm.runInContext(change === 'panel' ? "switchPanel('media')" : 'renderPanel()', f.context);
+    f.draft('2.125', '4.875');
+    const snapshot = () => f.evaluate('({state,selected,current,history,future,playRequest})');
+    const before = snapshot();
+    oldApply({});
+    assert.deepEqual(snapshot(), before, change);
+    assert.deepEqual(f.values(), ['2.125', '4.875']);
+    if (change !== 'panel') {
+      f.element('#panelTrimApply').onclick();
+      assert.deepEqual(f.evaluate('state.clips[selected]'), {start:2.125, end:4.875});
+      assert.equal(f.evaluate('history.length'), 1);
+    }
+  }
+});
+
 test('API replacement waits for drafts, then explicit Undo/Redo still refresh Settings', async () => {
   const f = await fixture(); f.draft('2.123456789', '9.87654321');
   const before = f.evaluate('({state,history,future})'), writesBefore = f.writes();

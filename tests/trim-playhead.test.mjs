@@ -61,6 +61,31 @@ test('composition, detached mobile selection, recovery and busy states do not ch
   assert.deepEqual([f.start.value,f.end.value],['draft','other'],busy);assert.equal(f.evaluate('playRequest'),request,busy);
  }
 });
+test('both Apply buttons wait for completed input and keep drafts behind a modal', async () => {
+  for (const mobile of [false, true]) {
+    const f = await fixture(mobile), apply = f.element(mobile ? '#panelTrimApply' : '#trimButton');
+    f.start.value = '8.125'; f.end.value = '9.875';
+    const snapshot = () => f.evaluate('({state,history,future,current,selected,playRequest})');
+    const before = snapshot();
+    for (const field of [f.start, f.end]) {
+      field.oncompositionstart();
+      apply.onclick({});
+      assert.deepEqual(snapshot(), before);
+      field.oncompositionend();
+    }
+    apply.onclick({isComposing:true});
+    apply.onclick({keyCode:229});
+    vm.runInContext('modal.open=true', f.context);
+    apply.onclick({});
+    vm.runInContext('modal.open=false', f.context);
+    assert.deepEqual(snapshot(), before);
+    assert.deepEqual([f.start.value,f.end.value], ['8.125','9.875']);
+    apply.onclick({});
+    assert.deepEqual(f.evaluate('state.clips[2]'), {start:8.125, end:9.875});
+    assert.equal(f.evaluate('history.length'), 1);
+  }
+});
+
 test('trim actions have localized names, explicit labels, no interactive descendants in labels and touch-sized grouping',()=>{
  initLocale();try{
   for(const locale of ['ko','en','zh-CN']){

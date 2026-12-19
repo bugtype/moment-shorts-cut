@@ -1,0 +1,53 @@
+// Synthetic events exercise Chrome's real event dispatch, including bubbling.
+// They do not launch an OS input method or synthesize a candidate selection.
+async function checkDrafts() {
+  const $ = selector => document.querySelector(selector);
+  const fire = (target, type) => target.dispatchEvent(new CompositionEvent(type, {bubbles:true, data:'한'}));
+  const edit = async (command, args) => {
+    const result = await window.moment.execute(command, args);
+    if (!result.ok) throw new Error(command + ': ' + result.error?.message);
+    return result.data;
+  };
+  const conflicts = async selector => {
+    const target = $(selector);
+    target.focus();
+    fire(target, 'compositionstart');
+    const command = 'effects.update', args = {patch:{brightness:1.1}};
+    const result = await window.moment.execute(command, args);
+    if (result.error?.code !== 'CONFLICT') throw new Error('Commit during composition in ' + selector);
+    fire(target, 'compositionend');
+    await edit(command, args);
+  };
+  await conflicts('#projectName');
+  await edit('timeline.replace', {clips:[{start:1, end:5}, {start:1, end:5}]});
+  $('[data-panel="settings"]').click();
+  await conflicts('#panelTrimStart');
+  const read = async () => (await edit('project.get')).project.clips[1];
+  const old = $('#panelTrimApply');
+  $('#videoTrack').children[1].click();
+  const start = $('#panelTrimStart'), apply = $('#panelTrimApply');
+  if (old.isConnected || old === apply) throw new Error('The previous trim control was not retired');
+  start.value = '2.125';
+  fire(start, 'compositionstart');
+  apply.click();
+  if ((await read()).start !== 1) throw new Error('Trim applied during composition');
+  fire(start, 'compositionend');
+  old.click();
+  if ((await read()).start !== 1) throw new Error('Detached control applied a new trim draft');
+  apply.click();
+  if ((await read()).start !== 2.125) throw new Error('Current trim draft did not apply');
+  $('#undoButton').click();
+  if ((await read()).start !== 1) throw new Error('Trim undo failed');
+}
+
+export async function checkInput(context, origin) {
+  for (const [width, height] of [[1280,850], [390,844]]) {
+    const page = await context.newPage();
+    await page.setViewportSize({width, height});
+    await page.goto(origin);
+    await page.evaluate(() => window.moment.ready);
+    await page.evaluate(checkDrafts);
+    await page.close();
+  }
+  return 'Input checks passed for composition events, stale trim controls and undo.';
+}

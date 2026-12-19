@@ -6,6 +6,7 @@ import { createPreviewServer } from '../scripts/serve.mjs';
 import { checkLayout } from './browser-layout.mjs';
 import { checkTabs, checkQuota } from './browser-storage.mjs';
 import { checkTimeline } from './browser-timeline.mjs';
+import { checkInput } from './browser-input.mjs';
 
 function preventPlayback() {
   const blocked = () => { throw new Error('Media is disabled in browser QA'); };
@@ -49,7 +50,7 @@ async function run() {
       channel:'chrome', headless:true, args:['--mute-audio', '--disable-background-networking'],
     });
     console.log('Chrome', browser.version());
-    for (const check of [checkLayout, checkTimeline, checkTabs, checkQuota])
+    for (const check of [checkLayout, checkTimeline, checkInput, checkTabs, checkQuota])
       await runIsolated(browser, origin, check);
   } finally {
     try { await browser?.close(); }

@@ -1,4 +1,5 @@
 import { decimalTime } from './ui-format.mjs';
+import { bindComposition } from './composition-events.mjs';
 import { clipSeekTime } from './clip-seek.mjs';
 import {text, message, setValidity} from './i18n.mjs';
 import { hasMinimumDuration } from './core/validation.mjs';
@@ -9,7 +10,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 export function createEditingActions(app) {
     let resetGeneration = 0;
     // Capture source time into one draft only; Apply remains the mutation boundary.
-    function bindTrimDrafts({ start, end, startButton, endButton, current = () => true }) {
+    function bindTrimDrafts({ start, end, startButton, endButton, applyButton, current }) {
         const fields = [app.query(start), app.query(end)];
         const initialClip = app.state.clips[app.selected];
         const baseline = fields.map((field, index) => ({
@@ -17,14 +18,21 @@ export function createEditingActions(app) {
         }));
         let composing = null;
         for (const field of fields) {
-            field.oncompositionstart = () => { composing = field; };
-            field.oncompositionend = () => { if (composing === field) composing = null; };
+            bindComposition(field, () => { composing = field; },
+                () => { if (composing === field) composing = null; });
         }
+        const ownsFields = () => current() && app.query(start) === fields[0] && app.query(end) === fields[1];
+        const canUse = event => !composing && !event?.isComposing && event?.keyCode !== 229 &&
+            !app.modal.open && app.editorReady && ownsFields();
+        const apply = app.query(applyButton);
+        apply.onclick = event => {
+            if (!canUse(event) || app.query(applyButton) !== apply) return;
+            app.trim(fields[0].valueAsNumber, fields[1].valueAsNumber);
+        };
         for (const [selector, field] of [[startButton, fields[0]], [endButton, fields[1]]]) {
             const button = app.query(selector);
             button.onclick = (event = {}) => {
-                if (composing || event.isComposing || event.keyCode === 229 || !current() ||
-                    app.query(selector) !== button || !app.editorReady || app.modal.open ||
+                if (!canUse(event) || app.query(selector) !== button ||
                     app.exporting || app.loadingMedia || app.transcribing ||
                     app.persistence.restorePhase !== 'ready' || app.audioRecording.requesting || app.audioRecording.current) return;
                 const clip = app.state.clips[app.selected];
@@ -46,7 +54,7 @@ export function createEditingActions(app) {
         // Only the current owner may query these drafts. Do not infer cleanliness
         // from rounded display text or reuse a different occurrence's controls.
         return () => {
-            if (!current() || app.query(start) !== fields[0] || app.query(end) !== fields[1]) return false;
+            if (!ownsFields()) return false;
             const clip = app.state.clips[app.selected];
             if (!clip) return false;
             if (composing) return true;

@@ -223,6 +223,36 @@ test('ratio, fit and caption style selections synchronize visual and accessible 
 });
 
 
+test('short outputs keep a visible origin and precise, bounded ruler intervals after speed changes', () => {
+  const {query} = controls(), view = createTimelineView(query), ruler = query('#ruler');
+  const marks = () => [...ruler.innerHTML.matchAll(/left:([\d.]+)%">([^<]+)<\/span>/g)]
+    .map(match => [Number(match[1]), match[2]]);
+  query('#tracksArea').clientWidth = 600;
+  view.resize(0, 0.32, 4);
+  assert.deepEqual(marks(), [[0,'00:00'], [25,'00:00.02'], [50,'00:00.04'], [75,'00:00.06'], [100,'00:00.08']]);
+  assert.match(ruler.innerHTML, /class="ruler-end" style="left:100%"/);
+  view.resize(0, 0.001, 4);
+  assert.deepEqual(marks(), [[0,'00:00'], [40,'00:00.0001']]);
+  assert.doesNotMatch(ruler.innerHTML, /ruler-end/);
+  view.resize(0, 12.5, 1);
+  assert.deepEqual(marks().at(-1), [80, '00:10']);
+  assert.doesNotMatch(ruler.innerHTML, /ruler-end/);
+  for (const width of [230,300,600,1800]) {
+    query('#tracksArea').clientWidth = width;
+    for (const len of [.001, .0016, .004, .01, .04, .08, .125, .16, .24, .81, 8.1]) {
+      for (const speed of [.25, 1, 4]) {
+        view.resize(0, len, speed);
+        const rows = marks(), tick = parseFloat(ruler.style['--ruler-tick']);
+        assert.ok(rows.length >= 2 && rows.length <= 13, [width, len, speed, rows.length].join(' '));
+        assert.equal(rows[0][0], 0);
+        assert.equal(new Set(rows.map(row => row[1])).size, rows.length);
+        assert.ok(rows.every(([at]) => at >= 0 && at <= 100));
+        assert.ok(tick > 0 && tick <= 100);
+      }
+    }
+  }
+});
+
 test('long valid timelines keep ruler allocation bounded at all viewport widths and zoom levels', () => {
   for (const clipCount of [1, 1000]) {
     const state = createDemoProject();

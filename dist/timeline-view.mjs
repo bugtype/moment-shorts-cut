@@ -271,8 +271,11 @@ export function createTimelineView($, clock = () => performance.now()) {
         // Aim for a label roughly every 90px; zooming then reveals finer marks,
         // including sub-second steps once a whole second becomes too coarse.
         const width = $('#tracksArea').clientWidth || 600;
-        const target = clamp(Math.round(width / 90), 4, 12);
-        let step = [.1, .2, .5, 1, 2, 3, 5, 10, 15, 30, 60, 120, 300, 600].find(value => total / value <= target);
+        // A 1ms cut at 4x lasts just 0.25ms. Fractional and long-minute
+        // labels need extra space at the narrowest viewport widths.
+        const target = clamp(Math.round(width / 90), total < 1 || total >= 6000 ? 3 : 4, 12);
+        let step = [.0001, .0002, .0005, .001, .002, .005, .01, .02, .05,
+            .1, .2, .5, 1, 2, 3, 5, 10, 15, 30, 60, 120, 300, 600].find(value => total / value <= target);
         if (!step) {
             // Long/repeated clips still need only a viewport-sized set of labels.
             // Extend the ladder in whole-minute 1/2/5 decades, never one mark per 600s.
@@ -290,9 +293,10 @@ export function createTimelineView($, clock = () => performance.now()) {
         const count = Math.floor(total / step + 1e-9);
         for (let i = 0; i < count; i++)
             marks.push(i * step);
-        // Only a round multiple earns the closing label; a floored label at the
-        // right edge would claim a time the project does not actually end on.
-        if (total > 0 && Math.abs(total - count * step) < 1e-6)
+        // Center interior labels on their marks. When only one interval
+        // fits, show its time rather than leaving the origin alone.
+        const endsOnMark = total > 0 && Math.abs(total - count * step) < Math.min(1, step) * 1e-6;
+        if (endsOnMark || count === 1)
             marks.push(count * step);
         if (!marks.length)
             marks.push(0);
@@ -302,7 +306,7 @@ export function createTimelineView($, clock = () => performance.now()) {
         const subdivisions = [10, 5, 4, 2].find(n => spacing / n >= 24) || 1;
         $('#ruler').style.setProperty('--ruler-tick', `${total > 0 ? step / subdivisions / total * 100 : 100}%`);
         $('#ruler').innerHTML = marks.map(at =>
-            `<span style="left:${total > 0 ? Number((at / total * 100).toFixed(4)) : 0}%">${rulerLabel(at)}</span>`
+            `<span${endsOnMark && at === count * step ? ' class="ruler-end"' : ''} style="left:${total > 0 ? Number((at / total * 100).toFixed(4)) : 0}%">${rulerLabel(at)}</span>`
         ).join('');
     }
 

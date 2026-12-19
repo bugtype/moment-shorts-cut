@@ -343,7 +343,7 @@ input[type=range] {
 .ruler span:first-child {
   transform:translate(0,-50%)
 }
-.ruler span:last-child {
+.ruler .ruler-end {
   transform:translate(-100%,-50%)
 }
 .video-track {

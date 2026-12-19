@@ -90,6 +90,24 @@ async function checkShortCues(page) {
           throw new Error(selector + ' exceeds the duration of an 80 ms cue at width ' + window.innerWidth);
       }
     });
+    await page.evaluate(async () => {
+      for (const end of [0.001, 0.08, 11.8, 12]) {
+        const result = await window.moment.execute('timeline.replace', {clips:[{start:0, end}]});
+        if (!result.ok) throw new Error(result.error.message);
+        const ruler = document.querySelector('#ruler'), box = ruler.getBoundingClientRect();
+        const ticks = [...ruler.children];
+        let right = box.left - 1;
+        if (ticks.length < 2) throw new Error('Missing time labels at ' + end);
+        for (const tick of ticks) {
+          const rect = tick.getBoundingClientRect(), at = parseFloat(tick.style.left);
+          if (rect.left < right || rect.right > box.right + 0.1)
+            throw new Error('Clipped or overlapping time at ' + end);
+          if (at > 0 && at < 100 && Math.abs(rect.left + rect.width / 2 - box.left - box.width * at / 100) > 1)
+            throw new Error('Misaligned ruler label at ' + at + '%');
+          right = rect.right;
+        }
+      }
+    });
   }
 }
 

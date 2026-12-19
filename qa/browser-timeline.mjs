@@ -70,11 +70,37 @@ async function exerciseTimeline() {
     document.activeElement === target && +$('#seek').value === 500, 'Clip activation lost focus, selection or position');
 }
 
+async function checkClipFocus(page) {
+  await page.evaluate(() => {
+    for (let i = 0; i < 3; i++) document.querySelector('#timelineZoom').click();
+  });
+  for (const [width, height] of [[1280,850], [844,390], [390,814], [320,568]]) {
+    await page.setViewportSize({width, height});
+    await page.waitForFunction(() => document.querySelector('#videoTrack').clientWidth > 0);
+    await page.evaluate(() => {
+      const body = document.querySelector('#timelineBody'), clips = document.querySelector('#videoTrack');
+      const label = body.querySelector('.track-labels').getBoundingClientRect();
+      clips.children[501].focus({preventScroll:true});
+      // The previous clip is inside the scroll container but covered by the sticky column.
+      body.scrollLeft += clips.children[500].getBoundingClientRect().right - label.right + 8;
+    });
+    await page.keyboard.press('Shift+Tab');
+    const visible = await page.evaluate(() => {
+      const target = document.querySelector('#videoTrack').children[500];
+      const clip = target.getBoundingClientRect(), label = document.querySelector('.track-labels').getBoundingClientRect();
+      return document.activeElement === target && clip.left >= label.right &&
+        target.contains(document.elementFromPoint(clip.x + clip.width / 2, clip.y + clip.height / 2));
+    });
+    if (!visible) throw new Error('Keyboard focus hidden behind track labels at ' + width + '×' + height);
+  }
+}
+
 export async function checkTimeline(context, origin) {
   const page = await context.newPage();
   await page.goto(origin);
   await page.evaluate(() => window.moment.ready);
   await page.locator('[data-panel="captions"]').click();
   await page.evaluate(exerciseTimeline);
-  return 'Timeline checks passed for 10,000 captions, undo/redo, clip deletion and selection across 1,000 clips.';
+  await checkClipFocus(page);
+  return 'Timeline checks passed for 10,000 captions, undo/redo, clip deletion and keyboard focus across 1,000 clips.';
 }

@@ -250,8 +250,11 @@ input[type=range] {
   margin:auto 8px auto auto
 }
 .timeline-body {
+  --track-label-width:73px;
   display:flex;
   padding:0 17px 0 0;
+  /* Leave room for the sticky labels and the keyboard focus outline. */
+  scroll-padding-left:calc(var(--track-label-width) + 5px);
   overflow-x:auto;
   overflow-y:hidden;
   overscroll-behavior-x:contain;
@@ -259,7 +262,7 @@ input[type=range] {
   scrollbar-width:thin
 }
 .track-labels {
-  width:73px;
+  width:var(--track-label-width);
   flex-shrink:0;
   position:sticky;
   left:0;
@@ -319,7 +322,7 @@ input[type=range] {
 }
 .tracks-area {
   flex:0 0 auto;
-  width:calc((100% - 73px) * var(--timeline-zoom,1));
+  width:calc((100% - var(--track-label-width)) * var(--timeline-zoom,1));
   min-width:0;
   position:relative
 }

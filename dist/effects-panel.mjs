@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { bindPanelTabs } from './panel-tabs.mjs';
 import { bindPanelChoices } from './panel-choices.mjs';
 import { decimalTime, esc } from './ui-format.mjs';
@@ -189,13 +190,11 @@ export function mountEffectsPanel(root, api) {
       contextCurrent: () => api.current?.() !== false && api.tabCurrent?.() !== false
     });
     if (card) {
-      let composing = false;
-      target.oncompositionstart = () => { composing = true; };
-      target.oncompositionend = () => { composing = false; };
+      const isComposing = trackComposition(target);
       const position = target.querySelector('#openCardPosition');
       position.onclick = event => {
         if (
-          composing || event?.isComposing || event?.keyCode === 229 ||
+          isComposing(event) ||
           renderOwners.get(root) !== owner || root.querySelector('#effectControls') !== target ||
           api.current?.() === false
         ) return;
@@ -204,7 +203,7 @@ export function mountEffectsPanel(root, api) {
       const moveTime = target.querySelector('#moveSceneTime');
       moveTime.onclick = event => {
         if (
-          composing || event?.isComposing || event?.keyCode === 229 ||
+          isComposing(event) ||
           renderOwners.get(root) !== owner || root.querySelector('#effectControls') !== target ||
           api.current?.() === false
         ) return;
@@ -240,7 +239,7 @@ export function mountEffectsPanel(root, api) {
         const button = target.querySelector('#' + id);
         button.onclick = event => {
           if (
-            composing || event?.isComposing || event?.keyCode === 229 ||
+            isComposing(event) ||
             renderOwners.get(root) !== owner || root.querySelector('#effectControls') !== target ||
             target.querySelector('#' + id) !== button || api.current?.() === false || api.canMoveCard?.(card.id) === false ||
             toIndex < 0 || toIndex >= state.overlays.length || state.overlays[toIndex] === card
@@ -278,7 +277,7 @@ export function mountEffectsPanel(root, api) {
       const duplicate = target.querySelector('#duplicateSceneCard');
       duplicate.onclick = event => {
         if (
-          composing || event?.isComposing || event?.keyCode === 229 || duplicate.disabled ||
+          isComposing(event) || duplicate.disabled ||
           duplicate.isConnected === false || renderOwners.get(root) !== owner ||
           root.querySelector('#effectControls') !== target || target.querySelector('#duplicateSceneCard') !== duplicate ||
           api.current?.() === false || api.tabCurrent?.() === false
@@ -332,15 +331,10 @@ export function mountEffectsPanel(root, api) {
         };
         let composing;
         if (continuous) composing = api.input(input, () => card[input.dataset.card], update, current);
-        else {
-          input.onchange = update;
-          if (input.type === 'number') {
-            let active = false;
-            input.oncompositionstart = () => { if (current()) active = true; };
-            input.oncompositionend = () => { if (current()) active = false; };
-            composing = () => active;
-          }
-        }
+        else if (input.type === 'number') {
+          composing = trackComposition(input, current);
+          input.onchange = event => { if (!composing(event)) update(); };
+        } else input.onchange = update;
         if (['text', 'textarea', 'number'].includes(input.type)) {
           const key = input.dataset.card;
           const check = createPendingInputCheck(input, { read: () => card[key], current, composing });

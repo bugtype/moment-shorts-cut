@@ -1,3 +1,4 @@
+import { trackComposition } from './composition-events.mjs';
 import { bindPanelTabs } from './panel-tabs.mjs';
 import { bindPanelChoices } from './panel-choices.mjs';
 import { decimalTime, esc as escape } from './ui-format.mjs';
@@ -165,12 +166,10 @@ export function mountDesignPanel(root, api) {
 
   if (['title', 'credit', 'caption'].includes(layer)) {
     const button = root.querySelector('#openPosition');
-    let composing = false;
-    root.oncompositionstart = () => { composing = true; };
-    root.oncompositionend = () => { composing = false; };
+    const isComposing = trackComposition(root);
     button.onclick = event => {
       if (
-        !composing && !event?.isComposing && event?.keyCode !== 229 &&
+        !isComposing(event) &&
         renderOwners.get(root) === owner && root.querySelector('#openPosition') === button
       ) api.position?.();
     };
@@ -178,7 +177,7 @@ export function mountDesignPanel(root, api) {
       const clear = root.querySelector('#clearKeywordEmphasis');
       clear.onclick = event => {
         if (
-          !composing && !event?.isComposing && event?.keyCode !== 229 && renderOwners.get(root) === owner &&
+          !isComposing(event) && renderOwners.get(root) === owner &&
           root.querySelector('#clearKeywordEmphasis') === clear && api.current?.() !== false
         ) api.clearKeywords?.();
       };
@@ -245,15 +244,10 @@ export function mountDesignPanel(root, api) {
       const value = read();
       return input.dataset.unit === '%' ? Math.round(value * 100) : value;
     }, update, current);
-    else {
-      input.onchange = update;
-      if (input.type === 'number') {
-        let active = false;
-        input.oncompositionstart = () => { if (current()) active = true; };
-        input.oncompositionend = () => { if (current()) active = false; };
-        composing = () => active;
-      }
-    }
+    else if (input.type === 'number') {
+      composing = trackComposition(input, current);
+      input.onchange = event => { if (!composing(event)) update(); };
+    } else input.onchange = update;
     if (['text', 'number'].includes(input.type)) {
       const check = createPendingInputCheck(input, {
         read, current, composing, nullable: value => path.endsWith('.end') && value == null

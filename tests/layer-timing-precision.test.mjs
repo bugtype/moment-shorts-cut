@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mountEffectsPanel} from '../dist/effects-panel.mjs';
@@ -11,19 +12,19 @@ function fixture(kind,start=1.234567,end=11.987654){
     project.overlays=[{...newCard(12),start,end}];
     if(kind!=='card'){project.design[kind].start=start;project.design[kind].end=end;}
     let inputs=[];const buttons=new Map();
-    const controls={querySelector(selector){if(!buttons.has(selector))buttons.set(selector,{focus(){}});return buttons.get(selector);},querySelectorAll(selector){return selector==='[data-card]'?inputs:[];}};
+    const controls=new EventControl({querySelector(selector){if(!buttons.has(selector))buttons.set(selector,{focus(){}});return buttons.get(selector);},querySelectorAll(selector){return selector==='[data-card]'?inputs:[];}});
     function parse(value){
         html=value;inputs=[];
         const attr=kind==='card'?'card':'design';
         for(const match of value.matchAll(new RegExp(`<input[^>]*data-${attr}="([^"]+)"[^>]*>`, 'g'))){
             if(!(match[1]==='start'||match[1]==='end'||match[1].endsWith('.start')||match[1].endsWith('.end')))continue;
-            inputs.push({type:'number',step:/step="([^"]*)"/.exec(match[0])?.[1],dataset:{[attr]:match[1]},value:/value="([^"]*)"/.exec(match[0])?.[1]||'',
-                setCustomValidity(value){this.validationMessage=value;},reportValidity(){},setAttribute(){},removeAttribute(){}});
+            inputs.push(new EventControl({type:'number',step:/step="([^"]*)"/.exec(match[0])?.[1],dataset:{[attr]:match[1]},value:/value="([^"]*)"/.exec(match[0])?.[1]||'',
+                setCustomValidity(value){this.validationMessage=value;},reportValidity(){},setAttribute(){},removeAttribute(){}}));
         }
     }
     Object.defineProperty(controls,'innerHTML',{set:parse,get:()=>html});
     const position={};
-    const root={querySelector:selector=>selector==='#effectControls'?controls:selector==='#openPosition'?position:null,querySelectorAll:selector=>selector==='[data-design]'?inputs:[]};
+    const root=new EventControl({querySelector:selector=>selector==='#effectControls'?controls:selector==='#openPosition'?position:null,querySelectorAll:selector=>selector==='[data-design]'?inputs:[]});
     Object.defineProperty(root,'innerHTML',{set:value=>{if(kind==='card')html=value;else parse(value);},get:()=>html});
     const render=()=>{
         const api={state:project,total:12,snapshot(){history.push(structuredClone(project));},input(){},update(change){change(project);},layer:kind,tab:'cards',selected:project.overlays[0].id};

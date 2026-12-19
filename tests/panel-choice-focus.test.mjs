@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -26,8 +27,8 @@ function freshChoices(f) {
     if (buttons.includes(f.doc.activeElement)) f.doc.activeElement = f.doc.body;
     generation++; html = value; buttons = parse(value, generation);
     const owner = generation; let content = '';
-    controls = { ownerDocument: f.doc, get isConnected() { return owner === generation && root.isConnected; },
-      querySelector: selector => f.element(`choice-generation-${owner} ${selector}`), querySelectorAll: matching };
+    controls = new EventControl({ ownerDocument: f.doc, get isConnected() { return owner === generation && root.isConnected; },
+      querySelector: selector => f.element(`choice-generation-${owner} ${selector}`), querySelectorAll: matching });
     Object.defineProperty(controls, 'innerHTML', { get: () => content, set(value) { content = value; buttons = parse(value, owner); } });
   } });
   root.querySelector = selector => selector === '#effectControls' ? controls : originalQuery(selector);

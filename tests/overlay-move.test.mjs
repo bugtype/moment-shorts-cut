@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -45,7 +46,7 @@ test('app card-order controls preserve selection/current/trim with one undo and 
 });
 test('mounted card controls disable boundary moves and focus an enabled opposite control',()=>{
  let p=project(),selected='a',controls,focus=null;const root={querySelector:()=>controls,querySelectorAll:()=>[]};
- Object.defineProperty(root,'innerHTML',{set(){controls={nodes:new Map(),querySelector(id){return this.nodes.get(id)||null;},querySelectorAll(){return [];}};
+ Object.defineProperty(root,'innerHTML',{set(){controls=new EventControl({nodes:new Map(),querySelector(id){return this.nodes.get(id)||null;},querySelectorAll(){return [];}});
  Object.defineProperty(controls,'innerHTML',{set(html){for(const m of html.matchAll(/<button[^>]*id="([^"]+)"[^>]*>/g))controls.nodes.set('#'+m[1],{disabled:/\bdisabled/.test(m[0]),focus(){if(!this.disabled)focus=m[1];}});}});}});
  const render=()=>mountEffectsPanel(root,{state:p,total:12,tab:'cards',selected,move(id,toIndex){const r=prepareCommand(p,'overlays.move',{id,toIndex});if(r.project)p=r.project;render();return true;}});
  render();assert.equal(controls.querySelector('#sceneToBack').disabled,true);const stale=controls.querySelector('#sceneToFront').onclick;

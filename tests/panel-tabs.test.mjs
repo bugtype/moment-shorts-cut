@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { createAppFixture } from './fixtures/app.mjs';
@@ -11,7 +12,7 @@ import { setLocale } from '../dist/i18n.mjs';
 // Every render creates new nodes; focusing a detached previous tab fails visibly.
 function mountedRoot(focused) {
     let html = '', tabs = [], nodes = new Map();
-    return {
+    return new EventControl({
         get innerHTML() { return html; },
         set innerHTML(value) {
             for (const tab of tabs) tab.detached = true;
@@ -39,7 +40,7 @@ function mountedRoot(focused) {
             if (!nodes.has(selector)) nodes.set(selector, selector === '#effectControls' ? mountedRoot(focused) : { focus() {} });
             return nodes.get(selector);
         }
-    };
+    });
 }
 function key(button, value, extra = {}) {
     const event = { key: value, target: button, prevented: false, stopped: false,

@@ -1,3 +1,4 @@
+import { EventControl } from './event-control.mjs';
 import vm from 'node:vm';
 import {setImmediate} from 'node:timers/promises';
 import {createAppFixture} from './app.mjs';
@@ -11,7 +12,7 @@ Object.defineProperty(root,'innerHTML',{get:()=>markup,set(value){
  controls=[];markup=value;nodes=new Map([...value.matchAll(/id="([^"]+)"/g)].map(([,id])=>['#'+id,{}]));
  for(const [,attrs] of value.matchAll(/<input\b([^>]*)>/g)){
  const path=/data-design="([^"]+)"/.exec(attrs)?.[1];if(!path)continue;
- controls.push({dataset:{design:path},type:/type="([^"]+)"/.exec(attrs)?.[1]||'text',value:/value="([^"]*)"/.exec(attrs)?.[1]||'',isConnected:true,setAttribute(){},removeAttribute(){},setCustomValidity(){},validity:{}});
+ controls.push(new EventControl({dataset:{design:path},type:/type="([^"]+)"/.exec(attrs)?.[1]||'text',value:/value="([^"]*)"/.exec(attrs)?.[1]||'',isConnected:true,setAttribute(){},removeAttribute(){},setCustomValidity(){},validity:{}}));
  }
 }});
 vm.runInContext("state.captions=Array.from({length:10000},(_,i)=>({start:i/1000,end:(i+1)/1000,text:'Caption '+i+' '+ 'x'.repeat(100)}));textLayer='title';switchPanel('text');",f.context);

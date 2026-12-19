@@ -320,8 +320,6 @@ export function createWorkspacePanels(app) {
         const target = $('#panelContent');
         // This shared root outlives every panel; retire the previous mount's closures.
         bindComposition(target);
-        target.oncompositionstart = null;
-        target.oncompositionend = null;
         if (app.panel === 'templates') {
             app.templateWorkspace.render(target);
         }

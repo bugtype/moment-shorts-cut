@@ -67,6 +67,27 @@ test('active text and numeric composition blocks even before its value changes',
  }
 });
 
+test('timing changes stay pending during composition for titles, credits and cards', async () => {
+ for (const kind of ['title', 'credit', 'card']) {
+  const f = await fixture();
+  open(f, kind);
+  const input = control(f, kind), before = state(f);
+  input.oncompositionstart();
+  input.value = '1.125';
+  input.onchange();
+  assert.deepEqual(state(f), before);
+  input.oncompositionend();
+  input.onchange({isComposing: true});
+  input.onchange({keyCode: 229});
+  assert.deepEqual(state(f), before);
+  input.onchange();
+  const {state: project, history} = state(f);
+  const edited = kind === 'card' ? project.overlays[0] : project.design[kind];
+  assert.equal(edited.start, 1.125);
+  assert.equal(history.length, 1);
+ }
+});
+
 test('ordinary committed text and explicit timing change allow retry without scaling output seconds',async()=>{
  for(const kind of ['title','credit','card'])for(const speed of [.25,1,4]) {
   const f=await fixture('ko',`state.speed=${speed}`);open(f,kind);

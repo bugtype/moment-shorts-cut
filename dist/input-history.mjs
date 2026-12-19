@@ -1,3 +1,5 @@
+import { bindComposition } from './composition-events.mjs';
+
 // Group native continuous edits without treating focus as a project change.
 export function createInputHistory(snapshot, blocked = () => false) {
   let active = null;
@@ -32,11 +34,12 @@ export function createInputHistory(snapshot, blocked = () => false) {
       input.onblur = resetInput;
       if (color) input.onclick = resetInput;
       else {
-        input.oncompositionstart = () => { if (current?.() !== false) composing = true; };
-        input.oncompositionend = () => {
+        bindComposition(input, () => {
+          if (current?.() !== false) composing = true;
+        }, () => {
           if (current?.() === false) return;
           composing = false; apply();
-        };
+        });
       }
     }
     return () => composing;

@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInputHistory } from '../dist/input-history.mjs';
@@ -44,7 +45,7 @@ test('explicit history reset starts a new adjustment on the same focused control
 
 function textFixture(type='text', initial='Original', display=initial) {
   let value=initial, future=['redo'];
-  const history=[], input={type,value:display};
+  const history=[], input=new EventControl({type,value:display});
   const edits=createInputHistory(()=>{history.push(value);future=[];});
   edits.bind(input,()=>value,next=>{value=next;});
   return {input,history,edits,get value(){return value;},get future(){return future;}};
@@ -102,9 +103,9 @@ test('an unchanged native color fallback does not overwrite an authored alpha co
 test('optional current owner refuses stale applies and event resets before snapshots',()=>{
  for(const type of ['text','range','color'])for(const event of ['onchange','onblur','onpointercancel']) {
   let oldCurrent=true,value='Original',snapshots=0;
-  const edits=createInputHistory(()=>snapshots++),old={type,value:type==='range'?'1':type==='color'?'#111111':'Original'};
+  const edits=createInputHistory(()=>snapshots++),old=new EventControl({type,value:type==='range'?'1':type==='color'?'#111111':'Original'});
   edits.bind(old,()=>type==='range'?1:value,()=>{throw Error('stale update');},()=>oldCurrent);
-  const current={type:'text',value:'Original'};edits.bind(current,()=>value,next=>value=next);
+  const current=new EventControl({type:'text',value:'Original'});edits.bind(current,()=>value,next=>value=next);
   oldCurrent=false;current.value='First';current.oninput();
   if(old[event])old[event]();else old.oninput();
   current.value='Second';current.oninput();assert.equal(snapshots,1,`${type}/${event}`);assert.equal(value,'Second');
@@ -113,7 +114,7 @@ test('optional current owner refuses stale applies and event resets before snaps
 
 test('current callback defaults and explicit reset preserve normal history boundaries',()=>{
  for(const current of [undefined,null,()=>true]) {
-  let value='Original',snapshots=0;const input={type:'text',value};const edits=createInputHistory(()=>snapshots++);
+  let value='Original',snapshots=0;const input=new EventControl({type:'text',value});const edits=createInputHistory(()=>snapshots++);
   edits.bind(input,()=>value,next=>value=next,current);
   input.oncompositionstart();input.value='One';input.oncompositionend();input.onchange();input.onblur();assert.equal(snapshots,1);
   input.value='Two';input.oninput();edits.reset();input.value='Three';input.oninput();assert.equal(snapshots,3);assert.equal(value,'Three');
@@ -122,7 +123,7 @@ test('current callback defaults and explicit reset preserve normal history bound
 
 
 test('composition query is read-only and independent of history reset',()=>{
- let value='Original',snapshots=0,current=true;const input={type:'text',value};
+ let value='Original',snapshots=0,current=true;const input=new EventControl({type:'text',value});
  const edits=createInputHistory(()=>{snapshots++;edits.reset();});
  const composing=edits.bind(input,()=>value,next=>value=next,()=>current);
  assert.equal(composing(),false);input.oncompositionstart();assert.equal(composing(),true);
@@ -153,7 +154,7 @@ for (const type of ['text', 'textarea']) test(`cancelled composition preserves i
 
 test('initial text display does not hide a changed live model or bypass current/blocked guards', () => {
   let value = 'A\r\nB', current = true, blocked = false, writes = 0, snapshots = 0;
-  const input = { type: 'text', value: 'AB' };
+  const input = new EventControl({ type: 'text', value: 'AB' });
   const edits = createInputHistory(() => snapshots++, () => blocked);
   edits.bind(input, () => value, next => { value = next; writes++; }, () => current);
   value = 'External'; input.oninput();
@@ -162,4 +163,17 @@ test('initial text display does not hide a changed live model or bypass current/
   current = true; blocked = true; input.oninput();
   assert.equal(value, 'AB'); assert.equal(writes, 1); assert.equal(snapshots, 1);
   blocked = false; input.oninput(); assert.equal(value, 'New'); assert.equal(snapshots, 2);
+});
+
+test('native composition events defer early final input and apply once without a trailing input event', () => {
+  const f = textFixture('textarea');
+  f.input.dispatchEvent(new Event('compositionstart'));
+  f.input.value = 'ㅎ';
+  f.input.oninput({isComposing:false});
+  assert.deepEqual(f.history, []);
+  f.input.value = '한';
+  f.input.dispatchEvent(new Event('compositionend'));
+  assert.equal(f.value, '한');
+  f.input.oninput();
+  assert.deepEqual(f.history, ['Original']);
 });

@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setLocale, initLocale, t, message } from '../dist/i18n.mjs';
@@ -69,7 +70,7 @@ test('asset and settings panels localize UI without translating asset names or e
 
 function fixture() {
   const nodes = new Map();
-  const node = () => ({
+  const node = () => new EventControl({
     innerHTML: '',
     querySelectorAll: () => [],
     querySelector(selector) {

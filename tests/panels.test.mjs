@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import { esc } from '../dist/ui-format.mjs';
 import { initLocale, setLocale, t } from '../dist/i18n.mjs';
 import test from 'node:test';
@@ -10,12 +11,12 @@ import { mountDesignPanel } from '../dist/design-panel.mjs';
 import { mountEffectsPanel } from '../dist/effects-panel.mjs';
 import { mountTemplateGallery } from '../dist/template-gallery.mjs';
 
-function panelRoot(lists={},byId={}){byId={'#openPosition':{},'#clearKeywordEmphasis':{},...byId};return {innerHTML:'',querySelectorAll(selector){return lists[selector]||[];},querySelector(selector){return byId[selector]||null;}};}
+function panelRoot(lists={},byId={}){byId={'#openPosition':{},'#clearKeywordEmphasis':{},...byId};return new EventControl({innerHTML:'',querySelectorAll(selector){return lists[selector]||[];},querySelector(selector){return byId[selector]||null;}});}
 
 test('design and effects panel controls and hierarchy', () => {
   const defaults = createDemoProject();
   // Panel controls are exercised with supplied DOM controls (not a browser layout test).
-  function control(type,dataset,value){return {attributes: {}, setAttribute(name, value) { this.attributes[name] = String(value); }, getAttribute(name) { return this.attributes[name] ?? null; }, removeAttribute(name) { delete this.attributes[name]; },type,dataset,value,checked:false,setCustomValidity(message){this.error=message;},reportValidity(){this.reported=true;}};}
+  function control(type,dataset,value){return new EventControl({attributes: {}, setAttribute(name, value) { this.attributes[name] = String(value); }, getAttribute(name) { return this.attributes[name] ?? null; }, removeAttribute(name) { delete this.attributes[name]; },type,dataset,value,checked:false,setCustomValidity(message){this.error=message;},reportValidity(){this.reported=true;}});}
   // Text begins with the rendered model; user edits happen after handlers bind.
   const inputs=[control('number',{design:'design.title.start'},'5'),control('number',{design:'design.title.end'},'3'),control('text',{design:'speakerLabels.1'},defaults.speakerLabels[1]),control('text',{design:'globalKeywords'},defaults.globalKeywords),control('range',{design:'captionY',unit:'%'},'75')];
   let panelProject=structuredClone(defaults),snapshots=0;
@@ -123,7 +124,7 @@ test('illustrative design artwork follows locale without editing authored projec
   try {
     for (const locale of ['ko', 'en', 'zh-CN']) {
       setLocale(locale, { persist: false });
-      const root = { innerHTML: '', querySelectorAll: () => [], querySelector: () => ({}) };
+      const root = new EventControl({ innerHTML: '', querySelectorAll: () => [], querySelector: () => ({}) });
       mountDesignPanel(root, { state, layer: 'caption', total: 12 });
       for (const key of ['shell.styleExample', 'panels.exampleDay', 'panels.exampleMemory', 'panels.exampleStory', 'panels.exampleNow', 'panels.exampleDontMiss', 'panels.exampleRecord', 'panels.exampleSignature']) {
         assert.ok(root.innerHTML.includes(esc(t(key))), key);

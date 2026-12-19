@@ -19,6 +19,14 @@ async function checkDrafts() {
     await edit(command, args);
   };
   await conflicts('#projectName');
+  $('[data-panel="text"]').click();
+  await conflicts('#titleFirst');
+  await conflicts('[data-design="design.title.start"]');
+  $('[data-panel="effects"]').click();
+  $('[data-effect-tab="cards"]').click();
+  if (!$('#sceneText')) $('#addSceneCard').click();
+  await conflicts('#sceneText');
+  await conflicts('[data-card="end"]');
   await edit('timeline.replace', {clips:[{start:1, end:5}, {start:1, end:5}]});
   $('[data-panel="settings"]').click();
   await conflicts('#panelTrimStart');

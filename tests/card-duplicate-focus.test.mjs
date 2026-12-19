@@ -1,3 +1,4 @@
+import { EventControl } from './fixtures/event-control.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -13,7 +14,7 @@ function freshControls(f) {
     const dom = { connected: true, focusCalls: [] };
     function makeControls() {
         const nodes = new Map();
-        const target = {
+        const target = new EventControl({
             querySelector: selector => nodes.get(selector) || null,
             querySelectorAll: selector => selector === '[data-scene-select]'
                 ? [...nodes.values()].filter(node => node.dataset?.sceneSelect) : [],
@@ -23,7 +24,7 @@ function freshControls(f) {
                 nodes.set('#duplicateSceneCard', makeButton('duplicateSceneCard', false));
             },
             removeDuplicate: () => nodes.delete('#duplicateSceneCard')
-        };
+        });
         function makeButton(id, disabled, key = '#' + id) {
             return {
                 id, disabled,

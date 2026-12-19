@@ -339,6 +339,74 @@ for (const failure of ['metadata', 'decoder']) {
   }
 }
 
+test('an unavailable replacement URL leaves the existing video and source clock untouched', async () => {
+  const f = await fixture(true), before = snapshot(f), original = f.video.src, seeks = [...f.seeks];
+  const allocate = f.context.URL.createObjectURL;
+  let attempts = 0;
+  f.context.URL.createObjectURL = () => { attempts++; throw new Error('URL allocation failed'); };
+  await load(f, 6);
+  assert.equal(attempts, 1);
+  assert.deepEqual(f.revoked, []);
+  assert.deepEqual(f.seeks, seeks);
+  assert.equal(f.video.src, original);
+  assert.equal(f.evaluate('sources.sourceURL'), original);
+  assert.deepEqual(snapshot(f), before);
+  assert.equal(f.evaluate('loadingMedia'), false);
+  f.context.URL.createObjectURL = allocate;
+  await load(f, 6);
+  assert.equal(f.evaluate('state.fileName'), 'candidate.mp4');
+  assert.equal(f.revoked.filter(url => url === original).length, 1);
+  assert.ok(!f.revoked.includes(f.video.src));
+});
+
+for (const reason of ['decoder', 'duration', 'restore started']) {
+  test(`a rejected replacement reuses the live URL and thumbnail after ${reason}`, async () => {
+    const f = await fixture(true), original = f.video.src;
+    vm.runInContext("sources.thumbnail='kept thumbnail'; state.speed=2; video.playbackRate=2", f.context);
+    const before = snapshot(f);
+    const allocate = f.context.URL.createObjectURL;
+    f.context.URL.createObjectURL = file => {
+      if (file === f.context.oldVideo) throw new Error('No spare URL for the existing video');
+      return allocate(file);
+    };
+    const pending = load(f, reason === 'duration' ? 86401 : 4, {decodeError:reason === 'decoder', deferMetadata:true});
+    const candidate = f.video.src;
+    assert.notEqual(candidate, original);
+    assert.ok(!f.revoked.includes(original));
+    if (reason === 'restore started') vm.runInContext("persistence.restorePhase='restoring'", f.context);
+    f.video.playbackRate = 1;
+    f.pendingMetadata.shift()();
+    await pending;
+    assert.deepEqual(f.revoked, [candidate]);
+    assert.equal(f.video.src, original);
+    assert.equal(f.evaluate('sources.sourceURL'), original);
+    assert.equal(f.video.currentTime, 4);
+    assert.equal(f.video.playbackRate, 2);
+    assert.equal(f.events.size, 0);
+    assert.deepEqual(snapshot(f), before);
+    assert.equal(f.storage.attempts.length, 0);
+    assert.equal(f.settingsWrites(), 0);
+    assert.equal(f.evaluate('loadingMedia'), false);
+    assert.equal(f.element('#videoInput').value, '');
+  });
+}
+
+test('URL cleanup failures never strand the video picker or interrupt adoption', async () => {
+  const f = await fixture(true), original = f.video.src;
+  f.context.URL.revokeObjectURL = () => { throw new Error('Retired URL'); };
+  await load(f, 86401);
+  assert.equal(f.video.src, original);
+  assert.equal(f.evaluate('loadingMedia'), false);
+  assert.equal(f.element('#videoInput').value, '');
+  await load(f, 18);
+  await vm.runInContext('saveProject()', f.context);
+  assert.equal(f.evaluate('sources.audioFile'), null);
+  assert.equal(f.evaluate('loadingMedia'), false);
+  assert.deepEqual(f.evaluate('history'), []);
+  assert.equal(f.storage.records.get('video').name, 'candidate.mp4');
+  assert.deepEqual(JSON.parse(f.raw()), f.evaluate('state'));
+});
+
 test('rollback follows a newer ruler seek rather than a captured old position', async () => {
   const f = await fixture(true);
   vm.runInContext('state.clips = [{start:8,end:12},{start:0,end:4}]; timelineCache = null; current = 1;', f.context);

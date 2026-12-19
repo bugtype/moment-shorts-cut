@@ -10,6 +10,29 @@ export function createMediaLoader(app, {
     revokeObjectURL = url => URL.revokeObjectURL(url),
     createAudio = () => new Audio(),
 } = {}) {
+    function releaseURL(url) {
+        if (!url) return;
+        try { revokeObjectURL(url); } catch { /* Cleanup must not interrupt adoption or retry. */ }
+    }
+
+    async function restoreVideo(previousURL, thumbnail) {
+        const rejectedURL = app.sources.sourceURL;
+        if (previousURL === rejectedURL) return; // Allocation failed before touching the player.
+        app.sources.sourceURL = previousURL;
+        app.sources.thumbnail = thumbnail;
+        try {
+            if (previousURL) {
+                await app.sources.waitForMedia(app.video, 'loadeddata', msg('errors.videoFormat'), previousURL);
+                app.video.playbackRate = app.state.speed;
+                app.video.currentTime = app.locate(app.current).source;
+            } else {
+                app.video.removeAttribute('src');
+                app.video.load();
+            }
+        } catch { /* Keep the original rejected-import diagnostic. */ }
+        releaseURL(rejectedURL);
+    }
+
     async function loadVideo(file) {
         if (app.recoveryBlocked())
             return;
@@ -27,10 +50,12 @@ export function createMediaLoader(app, {
         }
         app.loadingMedia = true;
         app.pause();
-        const old = app.sources.videoFile, oldThumbnail = app.sources.thumbnail;
+        const previousURL = app.sources.sourceURL, oldThumbnail = app.sources.thumbnail;
+        let adopted = false;
         app.toast(msg('errors.loadingVideo'));
         try {
-            await app.sources.setVideoFile(file);
+            // Keep the working URL until the replacement and its project both validate.
+            await app.sources.setVideoFile(file, { retainPrevious: true });
             if (app.recoveryBlocked())
                 return;
             const previousOutput = app.duration() / app.state.speed;
@@ -50,13 +75,14 @@ export function createMediaLoader(app, {
             app.state = next;
             app.current = 0;
             app.selected = 0;
+            adopted = true;
+            releaseURL(previousURL);
             app.sources.audioFile = null;
             app.audio.pause();
             app.audio.removeAttribute('src');
             // The validated replacement no longer needs the old added-audio resource.
             try { app.audio.load(); } catch { /* Keep committed replacement cleanup independent. */ }
-            if (app.sources.audioURL)
-                revokeObjectURL(app.sources.audioURL);
+            releaseURL(app.sources.audioURL);
             app.sources.audioURL = '';
             app.history = [];
             app.future = [];
@@ -75,27 +101,14 @@ export function createMediaLoader(app, {
             }
         }
         catch (e) {
-            app.sources.videoFile = old;
-            if (old)
-                await app.sources.setVideoFile(old).then(() => {
-                    app.video.currentTime = app.locate(app.current).source;
-                }).catch(() => {
-                });
-            else {
-                if (app.sources.sourceURL)
-                    revokeObjectURL(app.sources.sourceURL);
-                app.sources.sourceURL = '';
-                app.video.removeAttribute('src');
-                try { app.video.load(); } catch { /* Preserve the original rejected-import diagnostic. */ }
-            }
-            app.sources.thumbnail = oldThumbnail;
             app.toast(e.code === 'INVALID_ARGUMENT' && e.path === 'project.duration'
                 ? msg('errors.videoDurationLimit') : e.messageKey ? e : e.message);
         }
         finally {
+            if (!adopted) await restoreVideo(previousURL, oldThumbnail);
             app.loadingMedia = false;
+            app.query('#videoInput').value = '';
         }
-        app.query('#videoInput').value = '';
     }
 
     async function loadAudio(file, recording = null) {
@@ -141,8 +154,7 @@ export function createMediaLoader(app, {
             app.state.audioName = file.name;
             app.state.audioOffset = 0;
             adopted = true;
-            if (previousURL)
-                revokeObjectURL(previousURL);
+            releaseURL(previousURL);
             app.persistMedia();
             app.changed();
             // Added audio does not change these controls or own their input drafts.
@@ -170,9 +182,7 @@ export function createMediaLoader(app, {
                         }
                     } catch { /* Preserve the original import failure and old registry. */ }
                 }
-                if (nextURL) {
-                    try { revokeObjectURL(nextURL); } catch { /* Keep unlock and probe cleanup independent. */ }
-                }
+                releaseURL(nextURL);
             }
             app.loadingMedia = false;
             try { probe?.removeAttribute('src'); } catch { /* Detached probe cleanup. */ }

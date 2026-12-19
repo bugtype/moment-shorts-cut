@@ -45,10 +45,11 @@ export function createMediaSources({ video, audio }, {
             } catch { failed(); }
         });
     }
-    async function setVideoFile(file) {
-        if (sources.sourceURL)
+    async function setVideoFile(file, { retainPrevious = false } = {}) {
+        const url = createURL(file);
+        if (sources.sourceURL && !retainPrevious)
             revokeURL(sources.sourceURL);
-        sources.sourceURL = createURL(file);
+        sources.sourceURL = url;
         await waitForMedia(video, 'loadeddata', msg('errors.videoFormat'), sources.sourceURL);
         if (!Number.isFinite(video.duration) || video.duration <= 0)
             throw new LocalizedError(msg('errors.videoDurationRead'));
